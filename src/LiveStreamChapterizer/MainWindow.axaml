@@ -119,6 +119,28 @@
                                      VerticalContentAlignment="Top"
                                      PlaceholderText="A link to the start of each chapter will appear here." />
                         </TabItem>
+                        <TabItem Header="Timing corrections">
+                            <DockPanel>
+                                <TextBlock DockPanel.Dock="Top" Classes="hint" Margin="0,0,0,12"
+                                           Text="When the stream drops out and reconnects, the recording loses that time and every later race appears late. For the first race after each dropout, find its starting gun in the video and enter the time, or paste YouTube's &quot;Copy video URL at current time&quot; link. That race and all later ones move by the difference." />
+                                <Grid DockPanel.Dock="Top" ColumnDefinitions="140,220,*,32" ColumnSpacing="10" Margin="0,0,0,6">
+                                    <TextBlock Classes="label" Text="Race" />
+                                    <TextBlock Grid.Column="1" Classes="label" Text="Gun in the video at" />
+                                    <TextBlock Grid.Column="2" Classes="label" Text="Effect" />
+                                </Grid>
+                                <Button x:Name="AddCorrectionButton" DockPanel.Dock="Bottom" HorizontalAlignment="Left" Margin="0,10,0,0"
+                                        IsEnabled="False" Click="AddCorrection_Click"
+                                        ToolTip.Tip="Create chapters first, so the races are known.">
+                                    <StackPanel Orientation="Horizontal" Spacing="8">
+                                        <controls:StrokeIcon Data="{StaticResource IconAdd}" Width="16" Height="16" VerticalAlignment="Center" />
+                                        <TextBlock Text="Add correction" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
+                                <ScrollViewer>
+                                    <StackPanel x:Name="CorrectionRows" Spacing="8" />
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
                     </TabControl>
                     <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Spacing="12">
                         <!-- How much of YouTube's description limit the chapter list uses. -->

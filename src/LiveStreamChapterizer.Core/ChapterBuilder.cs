@@ -4,6 +4,21 @@ namespace LiveStreamChapterizer.Core;
 
 public sealed record Chapter(TimeSpan Offset, string Title);
 
+/// <summary>
+/// Where the starting gun of a race actually is in the video. Time lost from the recording (a stream dropout and
+/// reconnect) puts every later race later in real time than in the video; a correction shifts this race and every
+/// later one by the difference, until the next correction.
+/// </summary>
+public sealed record TimingCorrection(string RaceId, TimeSpan GunInVideo);
+
+/// <summary>A race that became a chapter.</summary>
+/// <param name="PredictedGun">Where the gun would be in the video if no time were lost: race start minus stream start.</param>
+/// <param name="Shift">The correction applied (negative when the recording lost time before this race).</param>
+public sealed record PlacedRace(string RaceId, string Title, DateTimeOffset StartUtc, TimeSpan PredictedGun, TimeSpan Shift)
+{
+    public TimeSpan GunInVideo => PredictedGun + Shift;
+}
+
 public sealed class ChapterOptions
 {
     /// <summary>Time zone the photo-finish computer's clock was in (i.e. where the meet was held).</summary>
@@ -11,6 +26,8 @@ public sealed class ChapterOptions
 
     /// <summary>Start each chapter this long before the starting gun.</summary>
     public TimeSpan LeadIn { get; init; } = TimeSpan.Zero;
+
+    public IReadOnlyList<TimingCorrection> Corrections { get; init; } = [];
 
     /// <summary>Title of the 0:00 chapter YouTube requires when the first race starts later.</summary>
     public string IntroTitle { get; init; } = "Stream start";
@@ -20,6 +37,9 @@ public sealed class ChapterResult
 {
     public List<Chapter> Chapters { get; } = [];
     public List<string> Warnings { get; } = [];
+
+    /// <summary>The races that became chapters, in start order.</summary>
+    public List<PlacedRace> Races { get; } = [];
 }
 
 public static class ChapterBuilder
@@ -38,20 +58,43 @@ public static class ChapterBuilder
         var result = new ChapterResult();
         var tz = options.MeetTimeZone;
 
-        var raceChapters = new List<Chapter>();
+        var included = new List<(RaceStart Race, DateTimeOffset StartUtc)>();
         var ignored = new List<RaceStart>();
         foreach (var race in races)
         {
             var raceUtc = RaceStartUtc(race, tz);
             if (raceUtc < streamStartUtc || raceUtc > streamEndUtc)
-            {
                 ignored.Add(race);
+            else
+                included.Add((race, raceUtc));
+        }
+        included.Sort((a, b) => a.StartUtc.CompareTo(b.StartUtc));
+
+        // Each correction applies from its race on, until the next one.
+        var steps = new List<(DateTimeOffset FromUtc, TimeSpan Shift)>();
+        foreach (var correction in options.Corrections)
+        {
+            var match = included.FindIndex(r => string.Equals(r.Race.RaceId, correction.RaceId.Trim(), StringComparison.OrdinalIgnoreCase));
+            if (match < 0)
+            {
+                result.Warnings.Add($"Timing correction for race {correction.RaceId} ignored: no such race in this stream.");
                 continue;
             }
+            var (_, startUtc) = included[match];
+            steps.Add((startUtc, correction.GunInVideo - (startUtc - streamStartUtc)));
+        }
+        steps.Sort((a, b) => a.FromUtc.CompareTo(b.FromUtc));
 
-            var offset = raceUtc - streamStartUtc - options.LeadIn;
+        var raceChapters = new List<Chapter>();
+        foreach (var (race, raceUtc) in included)
+        {
+            var shift = steps.LastOrDefault(s => s.FromUtc <= raceUtc).Shift;
             // Heats share an event name, so the race number (e.g. "26A") keeps the titles distinct.
             var title = race.RaceId.Length > 0 ? $"{race.RaceId} {race.EventName}" : race.EventName;
+            var placed = new PlacedRace(race.RaceId, title, raceUtc, raceUtc - streamStartUtc, shift);
+            result.Races.Add(placed);
+
+            var offset = placed.GunInVideo - options.LeadIn;
             raceChapters.Add(new Chapter(offset < TimeSpan.Zero ? TimeSpan.Zero : offset, title));
         }
 
@@ -145,6 +188,52 @@ public static class ChapterBuilder
 
     public static string ChapterLink(string videoId, TimeSpan offset) =>
         $"https://www.youtube.com/watch?v={Uri.EscapeDataString(videoId)}&t={(long)Math.Floor(offset.TotalSeconds)}s";
+
+    /// <summary>
+    /// Reads a time in the video: "1:23:45", "23:45" or "45" (seconds), or a YouTube link with a t parameter, such as
+    /// one from "Copy video URL at current time" (t=5025, t=5025s or t=1h23m45s).
+    /// </summary>
+    public static bool TryParseVideoTime(string? text, out TimeSpan time)
+    {
+        time = TimeSpan.Zero;
+        text = text?.Trim();
+        if (string.IsNullOrEmpty(text))
+            return false;
+
+        if (text.Contains("youtu", StringComparison.OrdinalIgnoreCase) || text.Contains("t=", StringComparison.Ordinal))
+        {
+            var t = System.Text.RegularExpressions.Regex.Match(text, @"[?&#]t=(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s?)?(?:&|$)");
+            if (!t.Success || !(t.Groups[1].Success || t.Groups[2].Success || t.Groups[3].Success))
+                return false;
+            int Part(int i) => t.Groups[i].Success ? int.Parse(t.Groups[i].Value, System.Globalization.CultureInfo.InvariantCulture) : 0;
+            time = new TimeSpan(Part(1), Part(2), Part(3));
+            return true;
+        }
+
+        var parts = text.Split(':');
+        if (parts.Length > 3)
+            return false;
+        double total = 0;
+        foreach (var part in parts)
+        {
+            if (!double.TryParse(part, System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture, out var value))
+                return false;
+            total = total * 60 + value;
+        }
+        time = TimeSpan.FromSeconds(total);
+        return true;
+    }
+
+    public static string FormatShift(TimeSpan shift)
+    {
+        var seconds = (int)Math.Round(shift.TotalSeconds);
+        return seconds switch
+        {
+            0 => "0 s",
+            > 0 => $"+{seconds} s",
+            _ => $"−{-seconds} s",
+        };
+    }
 
     public static string FormatOffset(TimeSpan t)
     {

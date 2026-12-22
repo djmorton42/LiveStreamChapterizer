@@ -33,6 +33,16 @@
         <Setter Property="Background" Value="Transparent" />
         <Setter Property="Cursor" Value="Hand" />
         <Setter Property="Margin" Value="0" />
+        <!-- A hidden semibold copy of the header reserves the width of the selected (semibold) header.
+             Reason: without it the selected header kept its regular width and its last letter was cut off. -->
+        <Setter Property="HeaderTemplate">
+            <DataTemplate>
+                <Grid>
+                    <TextBlock Text="{Binding}" FontWeight="SemiBold" Opacity="0" />
+                    <TextBlock Text="{Binding}" />
+                </Grid>
+            </DataTemplate>
+        </Setter>
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>

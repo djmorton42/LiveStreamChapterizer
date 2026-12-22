@@ -100,6 +100,21 @@
         <Setter Property="Foreground" Value="{StaticResource DangerTextBrush}" />
     </Style>
 
+    <!-- A small button with only an icon, such as Remove (WebLynx2). -->
+    <Style Selector="Button.iconOnly">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderThickness" Value="0" />
+        <Setter Property="Padding" Value="0" />
+        <Setter Property="MinHeight" Value="0" />
+        <Setter Property="Width" Value="32" />
+        <Setter Property="Height" Value="32" />
+        <Setter Property="HorizontalContentAlignment" Value="Center" />
+        <Setter Property="Foreground" Value="{StaticResource TextMutedBrush}" />
+    </Style>
+    <Style Selector="Button.iconOnly:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource RowHoverBrush}" />
+    </Style>
+
     <!-- The message bar (GcpvLynx): one look for all messages, with an icon and colours for its kind. -->
     <Style Selector="controls|MessageBar">
         <Setter Property="Template">

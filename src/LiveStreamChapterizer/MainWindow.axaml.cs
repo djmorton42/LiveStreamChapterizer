@@ -22,6 +22,16 @@ public partial class MainWindow : Window
     private readonly AppSettings _settings = AppSettings.Load();
     private readonly List<TimeZoneInfo> _timeZones = TimeZoneInfo.GetSystemTimeZones().ToList();
 
+    // The last stream and races read by Create chapters. Corrections and the lead-in recompute the chapters from these
+    // without going back to YouTube or the results folder.
+    private LiveStreamInfo? _stream;
+    private List<RaceStart> _races = [];
+    private List<string> _skipped = [];
+    private List<string> _streamRaceIds = [];
+    private readonly List<CorrectionRow> _correctionRows = [];
+    private string? _correctionsVideoId;
+    private bool _loadingCorrections;
+
     public MainWindow()
     {
         InitializeComponent();
@@ -44,7 +54,12 @@ public partial class MainWindow : Window
         KeyDown += MainWindow_KeyDown;
         // The description length is about the chapter list, so it shows only on that tab.
         PreviewTabs.SelectionChanged += (_, _) =>
+        {
             DescriptionLengthText.IsVisible = PreviewTabs.SelectedIndex == 0 && !string.IsNullOrEmpty(PreviewBox.Text);
+            CopyButton.IsVisible = PreviewTabs.SelectedIndex != 2;
+        };
+        LeadInBox.ValueChanged += (_, _) => Recompute();
+        TimeZoneBox.SelectionChanged += (_, _) => Recompute();
         ToolTip.SetTip(ExitButton, OperatingSystem.IsMacOS() ? "Exit (⌘Q)" : "Exit (Ctrl+Q)");
     }
 
@@ -129,42 +144,20 @@ public partial class MainWindow : Window
                 return;
             }
 
-            var options = new ChapterOptions
-            {
-                MeetTimeZone = _timeZones[TimeZoneBox.SelectedIndex],
-                LeadIn = TimeSpan.FromSeconds((double)(LeadInBox.Value ?? 0)),
-            };
-            var result = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, races, options);
-            var text = ChapterBuilder.Format(result.Chapters);
-
-            var links = ChapterBuilder.FormatLinks(result.Chapters, stream.VideoId);
-            LinksBox.Text = links;
-            PreviewBox.Text = text;
-            CopyButton.IsEnabled = true;
-            ShowDescriptionLength(text);
-
-            var zone = options.MeetTimeZone;
-            var localStart = TimeZoneInfo.ConvertTime(stream.ActualStartUtc, zone);
-            var zoneName = zone.IsDaylightSavingTime(localStart) ? zone.DaylightName : zone.StandardName;
-            ChapterCountText.Text = result.Chapters.Count.ToString();
-            BandTitleText.Text = string.IsNullOrWhiteSpace(stream.Title) ? stream.VideoId : stream.Title;
-            BandSubtitleText.Text = $"Went live {localStart:dddd d MMMM yyyy, HH:mm:ss} ({zoneName})";
-
-            var status = new StringBuilder($"Created {result.Chapters.Count} chapters from {races.Count} races. Copy them into the video description.");
-            var descriptionWarnings = ChapterBuilder.DescriptionWarnings(text);
-            var warn = skipped.Count + result.Warnings.Count + descriptionWarnings.Count > 0;
-            if (stream.Source == StartTimeSource.YouTubeApi)
-                status.Append(" Start time from the YouTube API.");
-            else if (stream.ApiError is null)
-                status.Append(" Start time from the video's public page (no API key).");
-            else
-            {
-                status.Append(" Start time from the video's public page, because the YouTube API failed: ").Append(stream.ApiError);
-                warn = true;
-            }
-            foreach (var s in skipped) status.Append("\nSkipped ").Append(s);
-            foreach (var w in result.Warnings.Concat(descriptionWarnings)) status.Append('\n').Append(w);
-            ShowStatus(status.ToString(), warn ? MessageKind.Warning : MessageKind.Success);
+            _stream = stream;
+            _races = races;
+            _skipped = skipped;
+            // The races in this stream, in start order, for the corrections' race lists.
+            _streamRaceIds = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, races,
+                    new ChapterOptions { MeetTimeZone = _timeZones[TimeZoneBox.SelectedIndex] })
+                .Races.Select(r => r.RaceId).ToList();
+            foreach (var row in _correctionRows)
+                row.SetRaces(_streamRaceIds);
+            AddCorrectionButton.IsEnabled = true;
+            ToolTip.SetTip(AddCorrectionButton, null);
+            if (_correctionsVideoId != stream.VideoId)
+                LoadCorrections(stream.VideoId);
+            Recompute();
         }
         catch (Exception ex)
         {
@@ -173,6 +166,161 @@ public partial class MainWindow : Window
         finally
         {
             GenerateButton.IsEnabled = true;
+        }
+    }
+
+    /// <summary>Builds the chapters from the last stream and races with the current lead-in, time zone and corrections.</summary>
+    private void Recompute()
+    {
+        if (_stream is not { } stream || _loadingCorrections || TimeZoneBox.SelectedIndex < 0)
+            return;
+
+        var options = new ChapterOptions
+        {
+            MeetTimeZone = _timeZones[TimeZoneBox.SelectedIndex],
+            LeadIn = TimeSpan.FromSeconds((double)(LeadInBox.Value ?? 0)),
+            Corrections = _correctionRows
+                .Select(r => r.TryGetCorrection())
+                .OfType<TimingCorrection>()
+                .ToList(),
+        };
+        var result = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, _races, options);
+        var text = ChapterBuilder.Format(result.Chapters);
+
+        PreviewBox.Text = text;
+        LinksBox.Text = ChapterBuilder.FormatLinks(result.Chapters, stream.VideoId);
+        CopyButton.IsEnabled = true;
+        ShowDescriptionLength(text);
+        UpdateCorrectionRows(result);
+        SaveCorrections();
+
+        var zone = options.MeetTimeZone;
+        var localStart = TimeZoneInfo.ConvertTime(stream.ActualStartUtc, zone);
+        var zoneName = zone.IsDaylightSavingTime(localStart) ? zone.DaylightName : zone.StandardName;
+        ChapterCountText.Text = result.Chapters.Count.ToString();
+        BandTitleText.Text = string.IsNullOrWhiteSpace(stream.Title) ? stream.VideoId : stream.Title;
+        BandSubtitleText.Text = $"Went live {localStart:dddd d MMMM yyyy, HH:mm:ss} ({zoneName})";
+
+        var status = new StringBuilder($"Created {result.Chapters.Count} chapters from {result.Races.Count} races. Copy them into the video description.");
+        var descriptionWarnings = ChapterBuilder.DescriptionWarnings(text);
+        var warn = _skipped.Count + result.Warnings.Count + descriptionWarnings.Count > 0;
+        if (stream.Source == StartTimeSource.YouTubeApi)
+            status.Append(" Start time from the YouTube API.");
+        else if (stream.ApiError is null)
+            status.Append(" Start time from the video's public page (no API key).");
+        else
+        {
+            status.Append(" Start time from the video's public page, because the YouTube API failed: ").Append(stream.ApiError);
+            warn = true;
+        }
+
+        // A recording shorter than the time the stream was live lost that time (a dropout): later races are late.
+        if (stream.LostTime is { } lost && lost > LostTimeThreshold)
+        {
+            var corrected = result.Races.Count > 0 ? -result.Races[^1].Shift : TimeSpan.Zero;
+            if (options.Corrections.Count == 0)
+            {
+                status.Append($"\nThe recording is {FormatDuration(lost)} shorter than the stream was live, so part of it was cut out " +
+                              "(usually a dropout and reconnect). Races after that point will be late: add a correction on the " +
+                              "Timing corrections tab for the first race after each dropout.");
+                warn = true;
+            }
+            else
+            {
+                status.Append($"\nThe recording lost {FormatDuration(lost)}; your corrections move the last races by {FormatDuration(corrected)}.");
+            }
+        }
+
+        foreach (var s in _skipped) status.Append("\nSkipped ").Append(s);
+        foreach (var w in result.Warnings.Concat(descriptionWarnings)) status.Append('\n').Append(w);
+        ShowStatus(status.ToString(), warn ? MessageKind.Warning : MessageKind.Success);
+    }
+
+    /// <summary>Less than this between the live time and the recording's length is normal (the encoder stopping).</summary>
+    private static readonly TimeSpan LostTimeThreshold = TimeSpan.FromSeconds(10);
+
+    private static string FormatDuration(TimeSpan t)
+    {
+        var seconds = (int)Math.Round(Math.Abs(t.TotalSeconds));
+        return seconds >= 60 ? $"{seconds / 60} min {seconds % 60} s" : $"{seconds} s";
+    }
+
+    // ===== Timing corrections =====
+
+    private void AddCorrection_Click(object? sender, RoutedEventArgs e)
+    {
+        var row = AddCorrectionRow(null, "");
+        row.RaceBox.Focus();
+    }
+
+    private CorrectionRow AddCorrectionRow(string? raceId, string gunAt)
+    {
+        var row = new CorrectionRow(this);
+        row.SetRaces(_streamRaceIds);
+        row.RaceBox.SelectedItem = raceId;
+        row.TimeBox.Text = gunAt;
+        _correctionRows.Add(row);
+        CorrectionRows.Children.Add(row.Root);
+        return row;
+    }
+
+    internal void RemoveCorrectionRow(CorrectionRow row)
+    {
+        _correctionRows.Remove(row);
+        CorrectionRows.Children.Remove(row.Root);
+        Recompute();
+    }
+
+    internal void CorrectionChanged() => Recompute();
+
+    private void LoadCorrections(string videoId)
+    {
+        _loadingCorrections = true;
+        try
+        {
+            _correctionRows.Clear();
+            CorrectionRows.Children.Clear();
+            if (_settings.Corrections.TryGetValue(videoId, out var saved))
+                foreach (var c in saved)
+                    AddCorrectionRow(c.RaceId, c.GunAt);
+            _correctionsVideoId = videoId;
+        }
+        finally
+        {
+            _loadingCorrections = false;
+        }
+    }
+
+    private void SaveCorrections()
+    {
+        if (_correctionsVideoId is null)
+            return;
+        var saved = _correctionRows
+            .Where(r => r.RaceId is not null || !string.IsNullOrWhiteSpace(r.TimeBox.Text))
+            .Select(r => new SavedCorrection { RaceId = r.RaceId ?? "", GunAt = r.TimeBox.Text?.Trim() ?? "" })
+            .ToList();
+        if (saved.Count > 0)
+            _settings.Corrections[_correctionsVideoId] = saved;
+        else
+            _settings.Corrections.Remove(_correctionsVideoId);
+        _settings.Save();
+    }
+
+    private void UpdateCorrectionRows(ChapterResult result)
+    {
+        var placed = result.Races.ToDictionary(r => r.RaceId, StringComparer.OrdinalIgnoreCase);
+        foreach (var row in _correctionRows)
+        {
+            if (row.RaceId is null)
+                row.ShowEffect("Choose the first race after a dropout.", isError: false);
+            else if (!ChapterBuilder.TryParseVideoTime(row.TimeBox.Text, out _))
+                row.ShowEffect(string.IsNullOrWhiteSpace(row.TimeBox.Text)
+                    ? $"Find {row.RaceId}'s starting gun in the video and enter the time."
+                    : "Enter the time as H:MM:SS, or paste a YouTube link with t=.", isError: !string.IsNullOrWhiteSpace(row.TimeBox.Text));
+            else if (!placed.TryGetValue(row.RaceId, out var race))
+                row.ShowEffect($"Race {row.RaceId} is not in this stream.", isError: true);
+            else
+                row.ShowEffect($"Expected at {ChapterBuilder.FormatOffset(race.PredictedGun)}; this and later races move {ChapterBuilder.FormatShift(race.Shift)}.", isError: false);
         }
     }
 

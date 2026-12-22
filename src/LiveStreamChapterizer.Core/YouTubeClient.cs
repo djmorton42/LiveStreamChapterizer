@@ -7,10 +7,18 @@ namespace LiveStreamChapterizer.Core;
 public enum StartTimeSource { YouTubeApi, PublicWatchPage }
 
 /// <param name="ActualEndUtc">When the stream ended, or null while it is still live.</param>
+/// <param name="RecordingLength">The length of the recorded video, when YouTube reports it.</param>
 /// <param name="ApiError">When the public page was used because the API failed, why the API failed.</param>
 public sealed record LiveStreamInfo(
-    string VideoId, string Title, DateTimeOffset ActualStartUtc, DateTimeOffset? ActualEndUtc, StartTimeSource Source,
-    string? ApiError = null);
+    string VideoId, string Title, DateTimeOffset ActualStartUtc, DateTimeOffset? ActualEndUtc, TimeSpan? RecordingLength,
+    StartTimeSource Source, string? ApiError = null)
+{
+    /// <summary>
+    /// How much shorter the recording is than the time the stream was live: time a dropout and reconnect cut out.
+    /// Null when the stream has not ended or the length is unknown.
+    /// </summary>
+    public TimeSpan? LostTime => ActualEndUtc is { } end && RecordingLength is { } length ? end - ActualStartUtc - length : null;
+}
 
 public sealed partial class YouTubeClient(HttpClient http)
 {
@@ -49,7 +57,7 @@ public sealed partial class YouTubeClient(HttpClient http)
 
     private async Task<LiveStreamInfo> FromApiAsync(string videoId, string apiKey, CancellationToken ct)
     {
-        var url = "https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,snippet"
+        var url = "https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,snippet,contentDetails"
                   + $"&id={Uri.EscapeDataString(videoId)}&key={Uri.EscapeDataString(apiKey)}";
         using var response = await http.GetAsync(url, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
@@ -76,7 +84,11 @@ public sealed partial class YouTubeClient(HttpClient http)
             throw new InvalidOperationException("YouTube API: the livestream has no actual start time yet (has it started?).");
 
         DateTimeOffset? end = live.TryGetProperty("actualEndTime", out var e) ? ParseUtc(e.GetString()!) : null;
-        return new LiveStreamInfo(videoId, title, ParseUtc(start.GetString()!), end, StartTimeSource.YouTubeApi);
+        // ISO 8601, e.g. PT8H8M14S; P0D while the stream is still live.
+        TimeSpan? length = item.TryGetProperty("contentDetails", out var cd) && cd.TryGetProperty("duration", out var d)
+            ? System.Xml.XmlConvert.ToTimeSpan(d.GetString()!) : null;
+        if (length == TimeSpan.Zero) length = null;
+        return new LiveStreamInfo(videoId, title, ParseUtc(start.GetString()!), end, length, StartTimeSource.YouTubeApi);
     }
 
     /// <summary>
@@ -106,7 +118,12 @@ public sealed partial class YouTubeClient(HttpClient http)
         var title = titleMatch.Success ? System.Net.WebUtility.HtmlDecode(titleMatch.Groups[1].Value) : "";
         var endMatch = EndTimestampRegex().Match(details.Value);
         DateTimeOffset? end = endMatch.Success ? ParseUtc(endMatch.Groups[1].Value) : null;
-        return new LiveStreamInfo(videoId, title, ParseUtc(start.Groups[1].Value), end, StartTimeSource.PublicWatchPage);
+        // The video's own length is in its videoDetails; related videos have lengthSeconds too.
+        var detailsAt = html.IndexOf("\"videoDetails\"", StringComparison.Ordinal);
+        var lengthMatch = LengthSecondsRegex().Match(html, Math.Max(detailsAt, 0));
+        TimeSpan? length = lengthMatch.Success && long.TryParse(lengthMatch.Groups[1].Value, out var secs) && secs > 0
+            ? TimeSpan.FromSeconds(secs) : null;
+        return new LiveStreamInfo(videoId, title, ParseUtc(start.Groups[1].Value), end, length, StartTimeSource.PublicWatchPage);
     }
 
     private static DateTimeOffset ParseUtc(string text) =>
@@ -122,6 +139,9 @@ public sealed partial class YouTubeClient(HttpClient http)
 
     [GeneratedRegex("\"endTimestamp\"\\s*:\\s*\"([^\"]+)\"")]
     private static partial Regex EndTimestampRegex();
+
+    [GeneratedRegex("\"lengthSeconds\"\\s*:\\s*\"(\\d+)\"")]
+    private static partial Regex LengthSecondsRegex();
 
     [GeneratedRegex("<meta\\s+name=\"title\"\\s+content=\"([^\"]*)\"")]
     private static partial Regex TitleMetaRegex();

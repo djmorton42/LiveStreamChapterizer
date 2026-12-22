@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
 
@@ -12,6 +13,9 @@ public sealed class AppSettings
     public string ResultsFolder { get; set; } = "";
     public string TimeZoneId { get; set; } = "";
     public int LeadInSeconds { get; set; }
+
+    /// <summary>Timing corrections by YouTube video id: they belong to one recording.</summary>
+    public Dictionary<string, List<SavedCorrection>> Corrections { get; set; } = new();
 
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
@@ -43,4 +47,12 @@ public sealed class AppSettings
             // Settings are a convenience; never fail the app over them.
         }
     }
+}
+
+public sealed class SavedCorrection
+{
+    public string RaceId { get; set; } = "";
+
+    /// <summary>As typed: H:MM:SS or a YouTube link with t=.</summary>
+    public string GunAt { get; set; } = "";
 }

@@ -12,6 +12,12 @@ Builds a YouTube chapter list for a speed skating livestream from FinishLynx `.l
    If a result is edited on a later day, its file has that later date and the race is ignored too.
    Each chapter's offset is race start minus stream start, less an optional lead-in.
 
+**Dropouts.** When the stream drops out and reconnects, YouTube's recording leaves out the gap, so every later race
+is later in real time than in the video. The app compares the recording's length with the time the stream was live
+and warns when time was lost. On the **Timing corrections** tab, give the first race after each dropout and where its
+gun is in the video (`H:MM:SS`, or a "Copy video URL at current time" link); that race and all later ones move by the
+difference, until the next correction. Corrections are saved per video.
+
 The chapter list is plain `H:MM:SS Title` lines: copy it from the app into the video description
 (YouTube Studio → Content → the video → Details → Description). The Links tab has a link that opens the video at
 each chapter (`&t=<seconds>s`), for sharing a race. Nothing is written to disk.
