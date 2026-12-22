@@ -27,3 +27,15 @@ Create a key in Google Cloud Console (APIs & Services → enable "YouTube Data A
 Paste it into the app, or set `YOUTUBE_API_KEY` in the environment.
 The form's values, including the key, are saved in plain text in
 `~/.config/LiveStreamChapterizer/settings.json` (macOS/Linux) or `%APPDATA%\LiveStreamChapterizer\settings.json` (Windows).
+
+## Build and release
+
+- `./run.sh` builds and runs the app with the installed .NET SDK.
+- `./build.sh [version]` makes self-contained executables (no .NET install needed) and zips them into `dist/`:
+  Windows x64, macOS Apple silicon and macOS Intel.
+- The **Build and Release** GitHub action (run it from the Actions tab) bumps the version from the latest `v*` tag,
+  runs `build.sh`, and publishes the zips as a GitHub release.
+
+The executables are not signed with a developer certificate. On macOS, a downloaded copy is blocked until you
+remove the quarantine flag (`xattr -d com.apple.quarantine LiveStreamChapterizer`) or allow it in
+System Settings → Privacy & Security. On Windows, SmartScreen may ask you to confirm with "Run anyway".

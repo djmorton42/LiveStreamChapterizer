@@ -1,0 +1,6 @@
+<Project>
+  <PropertyGroup>
+    <!-- The version of a local build. The release workflow passes the version of a release, from the git tags, to build.sh. -->
+    <Version>0.1.0</Version>
+  </PropertyGroup>
+</Project>

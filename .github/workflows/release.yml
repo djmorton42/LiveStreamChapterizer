@@ -1,0 +1,53 @@
+name: Build and Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump type"
+        required: true
+        default: "patch"
+        type: choice
+        options:
+          - major
+          - minor
+          - patch
+
+jobs:
+  build-and-release:
+    # macOS, so the macOS executables are code signed (ad hoc) by the SDK. Apple silicon Macs will not run unsigned ones.
+    runs-on: macos-latest
+    permissions:
+      contents: write  # To push the tag and make the release.
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # To get the tags.
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+      - name: Calculate the next version
+        id: version
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          latest=$(git describe --tags --abbrev=0 --match 'v*' 2>/dev/null || echo v0.0.0)
+          IFS=. read -r major minor patch <<< "${latest#v}"
+          case $BUMP in
+            major) version="$((major + 1)).0.0" ;;
+            minor) version="$major.$((minor + 1)).0" ;;
+            patch) version="$major.$minor.$((patch + 1))" ;;
+          esac
+          echo "$latest -> v$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Build the packages
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: ./build.sh "$VERSION"
+      - name: Make the tag and the GitHub release
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v$VERSION" dist/*.zip \
+            --target "$GITHUB_SHA" --title "LiveStreamChapterizer v$VERSION" --generate-notes
