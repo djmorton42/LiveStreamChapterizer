@@ -10,7 +10,6 @@ public sealed class AppSettings
     public string VideoUrl { get; set; } = "";
     public string ApiKey { get; set; } = "";
     public string ResultsFolder { get; set; } = "";
-    public string OutputFile { get; set; } = "";
     public string TimeZoneId { get; set; } = "";
     public int LeadInSeconds { get; set; }
 

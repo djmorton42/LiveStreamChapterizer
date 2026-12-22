@@ -54,7 +54,7 @@
         </Border>
 
         <!-- ===== Cards ===== -->
-        <Grid Margin="24,20,24,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
+        <Grid Margin="24,20,24,24" RowDefinitions="Auto,Auto,*" RowSpacing="16">
             <Grid Grid.Row="0" ColumnDefinitions="*,*" ColumnSpacing="16">
                 <!-- Livestream -->
                 <Border Grid.Column="0" Classes="card">
@@ -88,37 +88,22 @@
                             <ComboBox x:Name="TimeZoneBox" HorizontalAlignment="Stretch" />
                             <TextBlock Classes="hint" Text="The time zone of the FinishLynx computer's clock." />
                         </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="Lead-in" />
+                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                <NumericUpDown x:Name="LeadInBox" Width="120" Minimum="0" Maximum="600" Increment="5"
+                                               Value="0" FormatString="N0" ShowButtonSpinner="True" ClipValueToMinMax="True" />
+                                <TextBlock Classes="hint" Text="seconds before the gun each chapter starts" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </StackPanel>
                     </StackPanel>
                 </Border>
             </Grid>
 
-            <!-- Chapter file -->
-            <Border Grid.Row="1" Classes="card">
-                <StackPanel Spacing="14">
-                    <TextBlock Classes="cardTitle" Text="Chapter file" />
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="label" Text="Output file" />
-                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                            <TextBox x:Name="OutputFileBox" Classes="mono" FontSize="12" />
-                            <Button Grid.Column="1" Content="Browse…" Click="BrowseOutput_Click" />
-                        </Grid>
-                        <TextBlock Classes="hint" Text="A file with a link to each chapter is written next to it (chapters.txt → chapters-links.txt)." />
-                    </StackPanel>
-                    <StackPanel Spacing="6">
-                        <TextBlock Classes="label" Text="Lead-in" />
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <NumericUpDown x:Name="LeadInBox" Width="120" Minimum="0" Maximum="600" Increment="5"
-                                           Value="0" FormatString="N0" ShowButtonSpinner="True" ClipValueToMinMax="True" />
-                            <TextBlock Classes="hint" Text="seconds before the gun" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </StackPanel>
-                </StackPanel>
-            </Border>
-
-            <controls:MessageBar x:Name="StatusBar" Grid.Row="2" IsVisible="False" />
+            <controls:MessageBar x:Name="StatusBar" Grid.Row="1" IsVisible="False" />
 
             <!-- Chapters -->
-            <Border Grid.Row="3" Classes="card">
+            <Border Grid.Row="2" Classes="card">
                 <!-- The tabs are the card's header; Copy sits at the right end of the tab strip. -->
                 <Panel>
                     <TabControl x:Name="PreviewTabs">

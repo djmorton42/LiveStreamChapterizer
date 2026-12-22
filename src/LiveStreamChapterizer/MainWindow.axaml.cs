@@ -33,7 +33,6 @@ public partial class MainWindow : Window
             ? Environment.GetEnvironmentVariable("YOUTUBE_API_KEY") ?? ""
             : _settings.ApiKey;
         ResultsFolderBox.Text = _settings.ResultsFolder;
-        OutputFileBox.Text = _settings.OutputFile;
         LeadInBox.Value = _settings.LeadInSeconds;
         var zoneIndex = _timeZones.FindIndex(z => z.Id == _settings.TimeZoneId);
         if (zoneIndex < 0) zoneIndex = _timeZones.FindIndex(z => z.Id == LocalTimeZoneId());
@@ -81,7 +80,6 @@ public partial class MainWindow : Window
         _settings.VideoUrl = VideoUrlBox.Text ?? "";
         _settings.ApiKey = ApiKeyBox.Text ?? "";
         _settings.ResultsFolder = ResultsFolderBox.Text ?? "";
-        _settings.OutputFile = OutputFileBox.Text ?? "";
         _settings.LeadInSeconds = (int)(LeadInBox.Value ?? 0);
         if (TimeZoneBox.SelectedIndex >= 0)
             _settings.TimeZoneId = _timeZones[TimeZoneBox.SelectedIndex].Id;
@@ -100,22 +98,6 @@ public partial class MainWindow : Window
             ResultsFolderBox.Text = path;
     }
 
-    private async void BrowseOutput_Click(object? sender, RoutedEventArgs e)
-    {
-        var current = OutputFileBox.Text;
-        var start = await TryGetFolder(string.IsNullOrWhiteSpace(current) ? ResultsFolderBox.Text : Path.GetDirectoryName(current));
-        var file = await StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
-        {
-            Title = "Save YouTube chapter file",
-            SuggestedFileName = string.IsNullOrWhiteSpace(current) ? "chapters.txt" : Path.GetFileName(current),
-            SuggestedStartLocation = start,
-            DefaultExtension = "txt",
-            FileTypeChoices = [new FilePickerFileType("Text file") { Patterns = ["*.txt"] }],
-        });
-        if (file?.TryGetLocalPath() is { } path)
-            OutputFileBox.Text = path;
-    }
-
     private async Task<IStorageFolder?> TryGetFolder(string? path) =>
         !string.IsNullOrWhiteSpace(path) && Directory.Exists(path)
             ? await StorageProvider.TryGetFolderFromPathAsync(path)
@@ -126,11 +108,9 @@ public partial class MainWindow : Window
         var videoUrl = VideoUrlBox.Text?.Trim() ?? "";
         var apiKey = ApiKeyBox.Text?.Trim() ?? "";
         var folder = ResultsFolderBox.Text?.Trim() ?? "";
-        var output = OutputFileBox.Text?.Trim() ?? "";
 
         if (videoUrl.Length == 0) { ShowError("Enter the YouTube video link."); return; }
         if (!Directory.Exists(folder)) { ShowError("The results folder does not exist."); return; }
-        if (output.Length == 0) { ShowError("Choose an output file."); return; }
         if (TimeZoneBox.SelectedIndex < 0) { ShowError("Choose the meet's time zone."); return; }
 
         SaveSettings();
@@ -157,10 +137,7 @@ public partial class MainWindow : Window
             var result = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, races, options);
             var text = ChapterBuilder.Format(result.Chapters);
 
-            var linksFile = ChapterBuilder.LinksFilePath(output);
-            await File.WriteAllTextAsync(output, text, new UTF8Encoding(false));
             var links = ChapterBuilder.FormatLinks(result.Chapters, stream.VideoId);
-            await File.WriteAllTextAsync(linksFile, links, new UTF8Encoding(false));
             LinksBox.Text = links;
             PreviewBox.Text = text;
             CopyButton.IsEnabled = true;
@@ -173,7 +150,7 @@ public partial class MainWindow : Window
             BandTitleText.Text = string.IsNullOrWhiteSpace(stream.Title) ? stream.VideoId : stream.Title;
             BandSubtitleText.Text = $"Went live {localStart:dddd d MMMM yyyy, HH:mm:ss} ({zoneName})";
 
-            var status = new StringBuilder($"Wrote {result.Chapters.Count} chapters from {races.Count} races to {output}, and links to each chapter to {linksFile}.");
+            var status = new StringBuilder($"Created {result.Chapters.Count} chapters from {races.Count} races. Copy them into the video description.");
             var descriptionWarnings = ChapterBuilder.DescriptionWarnings(text);
             var warn = skipped.Count + result.Warnings.Count + descriptionWarnings.Count > 0;
             if (stream.Source == StartTimeSource.YouTubeApi)

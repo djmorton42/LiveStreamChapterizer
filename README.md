@@ -12,8 +12,9 @@ Builds a YouTube chapter list for a speed skating livestream from FinishLynx `.l
    If a result is edited on a later day, its file has that later date and the race is ignored too.
    Each chapter's offset is race start minus stream start, less an optional lead-in.
 
-The output is plain `H:MM:SS Title` lines; paste them into the video description.
-Next to it the app writes a links file (`chapters.txt` → `chapters-links.txt`) with a link that opens the video at each chapter (`&t=<seconds>s`).
+The chapter list is plain `H:MM:SS Title` lines: copy it from the app into the video description
+(YouTube Studio → Content → the video → Details → Description). The Links tab has a link that opens the video at
+each chapter (`&t=<seconds>s`), for sharing a race. Nothing is written to disk.
 YouTube only shows chapters if the first one is at `0:00`, there are at least 3, and each lasts at least 10 seconds.
 Titles are the race number and event name (e.g. `26A Open Women A 1500m Heat (2 + 4)`).
 The app adds a `0:00 Stream start` chapter when needed and warns about the other rules.
