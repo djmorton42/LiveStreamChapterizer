@@ -4,7 +4,9 @@ using System.Text;
 namespace LiveStreamChapterizer.Core;
 
 /// <summary>A single race start read from the header line of a .lif photo-finish file.</summary>
-public sealed record RaceStart(string RaceId, string EventName, TimeSpan StartTimeOfDay, string SourceFile);
+/// <param name="StartTimeOfDay">The start time of day; .lif files have no date.</param>
+/// <param name="FileWrittenUtc">When the file was last saved. FinishLynx saves it just after the race, so this gives the race's date.</param>
+public sealed record RaceStart(string RaceId, string EventName, TimeSpan StartTimeOfDay, string SourceFile, DateTime FileWrittenUtc);
 
 public static class LifReader
 {
@@ -52,7 +54,7 @@ public static class LifReader
         }
 
         reason = "";
-        return new RaceStart(fields[RaceIdField].Trim(), fields[EventNameField].Trim(), start, file);
+        return new RaceStart(fields[RaceIdField].Trim(), fields[EventNameField].Trim(), start, file, File.GetLastWriteTimeUtc(file));
     }
 
     private static string? ReadFirstLine(string file)

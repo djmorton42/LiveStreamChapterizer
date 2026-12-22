@@ -150,7 +150,7 @@ public partial class MainWindow : Window
                 MeetTimeZone = _timeZones[TimeZoneBox.SelectedIndex],
                 LeadIn = TimeSpan.FromSeconds((double)(LeadInBox.Value ?? 0)),
             };
-            var result = ChapterBuilder.Build(stream.ActualStartUtc, races, options);
+            var result = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, races, options);
             var text = ChapterBuilder.Format(result.Chapters);
 
             var linksFile = ChapterBuilder.LinksFilePath(output);

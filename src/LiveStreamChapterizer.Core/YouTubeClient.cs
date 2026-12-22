@@ -6,9 +6,11 @@ namespace LiveStreamChapterizer.Core;
 
 public enum StartTimeSource { YouTubeApi, PublicWatchPage }
 
+/// <param name="ActualEndUtc">When the stream ended, or null while it is still live.</param>
 /// <param name="ApiError">When the public page was used because the API failed, why the API failed.</param>
 public sealed record LiveStreamInfo(
-    string VideoId, string Title, DateTimeOffset ActualStartUtc, StartTimeSource Source, string? ApiError = null);
+    string VideoId, string Title, DateTimeOffset ActualStartUtc, DateTimeOffset? ActualEndUtc, StartTimeSource Source,
+    string? ApiError = null);
 
 public sealed partial class YouTubeClient(HttpClient http)
 {
@@ -73,7 +75,8 @@ public sealed partial class YouTubeClient(HttpClient http)
         if (!live.TryGetProperty("actualStartTime", out var start))
             throw new InvalidOperationException("YouTube API: the livestream has no actual start time yet (has it started?).");
 
-        return new LiveStreamInfo(videoId, title, ParseUtc(start.GetString()!), StartTimeSource.YouTubeApi);
+        DateTimeOffset? end = live.TryGetProperty("actualEndTime", out var e) ? ParseUtc(e.GetString()!) : null;
+        return new LiveStreamInfo(videoId, title, ParseUtc(start.GetString()!), end, StartTimeSource.YouTubeApi);
     }
 
     /// <summary>
@@ -101,7 +104,9 @@ public sealed partial class YouTubeClient(HttpClient http)
 
         var titleMatch = TitleMetaRegex().Match(html);
         var title = titleMatch.Success ? System.Net.WebUtility.HtmlDecode(titleMatch.Groups[1].Value) : "";
-        return new LiveStreamInfo(videoId, title, ParseUtc(start.Groups[1].Value), StartTimeSource.PublicWatchPage);
+        var endMatch = EndTimestampRegex().Match(details.Value);
+        DateTimeOffset? end = endMatch.Success ? ParseUtc(endMatch.Groups[1].Value) : null;
+        return new LiveStreamInfo(videoId, title, ParseUtc(start.Groups[1].Value), end, StartTimeSource.PublicWatchPage);
     }
 
     private static DateTimeOffset ParseUtc(string text) =>
@@ -114,6 +119,9 @@ public sealed partial class YouTubeClient(HttpClient http)
 
     [GeneratedRegex("\"startTimestamp\"\\s*:\\s*\"([^\"]+)\"")]
     private static partial Regex StartTimestampRegex();
+
+    [GeneratedRegex("\"endTimestamp\"\\s*:\\s*\"([^\"]+)\"")]
+    private static partial Regex EndTimestampRegex();
 
     [GeneratedRegex("<meta\\s+name=\"title\"\\s+content=\"([^\"]*)\"")]
     private static partial Regex TitleMetaRegex();

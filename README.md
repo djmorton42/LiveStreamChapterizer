@@ -6,7 +6,10 @@ Builds a YouTube chapter list for a speed skating livestream from FinishLynx `.l
    Without an API key, or if the API call fails, the app reads `liveBroadcastDetails.startTimestamp` from the video's
    public watch page instead. That page is not an official API and YouTube may change it, so the API is tried first.
 2. Each `.lif` header line gives the race number, event name and the start time of day (field 11).
-3. The start times are read in the chosen meet time zone, on the date the stream started there.
+3. A `.lif` file has no date, so each race's date is the day its file was last saved (FinishLynx saves it just after
+   the race), in the chosen meet time zone. Races that did not start between the stream's start and end are ignored,
+   with a warning, so one results folder can serve a multi-day meet with a stream per day.
+   If a result is edited on a later day, its file has that later date and the race is ignored too.
    Each chapter's offset is race start minus stream start, less an optional lead-in.
 
 The output is plain `H:MM:SS Title` lines; paste them into the video description.

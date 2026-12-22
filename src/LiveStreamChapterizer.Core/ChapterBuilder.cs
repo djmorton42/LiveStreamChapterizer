@@ -28,31 +28,42 @@ public static class ChapterBuilder
     private const int MinChapters = 3;
     private static readonly TimeSpan MinChapterLength = TimeSpan.FromSeconds(10);
 
-    public static ChapterResult Build(DateTimeOffset streamStartUtc, IEnumerable<RaceStart> races, ChapterOptions options)
+    /// <summary>A race file saved more than this long before the start time it holds is taken to be from the previous day.</summary>
+    private static readonly TimeSpan SaveTolerance = TimeSpan.FromHours(1);
+    private const int MaxListedIgnoredRaces = 20;
+
+    /// <param name="streamEndUtc">When the stream ended, or null if it is still live. Races outside the stream are ignored.</param>
+    public static ChapterResult Build(DateTimeOffset streamStartUtc, DateTimeOffset? streamEndUtc, IEnumerable<RaceStart> races, ChapterOptions options)
     {
         var result = new ChapterResult();
         var tz = options.MeetTimeZone;
 
-        // The .lif files only hold a time of day; take the date from the stream start in the meet's time zone.
-        var streamStartLocal = TimeZoneInfo.ConvertTime(streamStartUtc, tz);
-        var meetDate = streamStartLocal.Date;
-
         var raceChapters = new List<Chapter>();
+        var ignored = new List<RaceStart>();
         foreach (var race in races)
         {
-            var localStart = DateTime.SpecifyKind(meetDate + race.StartTimeOfDay, DateTimeKind.Unspecified);
-            var raceUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localStart, tz));
-            var offset = raceUtc - streamStartUtc - options.LeadIn;
-
-            // Heats share an event name, so the race number (e.g. "26A") keeps the titles distinct.
-            var title = race.RaceId.Length > 0 ? $"{race.RaceId} {race.EventName}" : race.EventName;
-
-            if (raceUtc < streamStartUtc)
+            var raceUtc = RaceStartUtc(race, tz);
+            if (raceUtc < streamStartUtc || raceUtc > streamEndUtc)
             {
-                result.Warnings.Add($"Skipped {race.RaceId} ({race.StartTimeOfDay:hh\\:mm\\:ss}): started before the stream went live.");
+                ignored.Add(race);
                 continue;
             }
+
+            var offset = raceUtc - streamStartUtc - options.LeadIn;
+            // Heats share an event name, so the race number (e.g. "26A") keeps the titles distinct.
+            var title = race.RaceId.Length > 0 ? $"{race.RaceId} {race.EventName}" : race.EventName;
             raceChapters.Add(new Chapter(offset < TimeSpan.Zero ? TimeSpan.Zero : offset, title));
+        }
+
+        if (ignored.Count > 0)
+        {
+            var start = TimeZoneInfo.ConvertTime(streamStartUtc, tz);
+            var window = streamEndUtc is { } endUtc
+                ? $"{start:ddd d MMM HH:mm} to {TimeZoneInfo.ConvertTime(endUtc, tz):ddd d MMM HH:mm}"
+                : $"from {start:ddd d MMM HH:mm}";
+            var ids = ignored.Select(r => r.RaceId).Take(MaxListedIgnoredRaces).ToList();
+            var more = ignored.Count > ids.Count ? $" and {ignored.Count - ids.Count} more" : "";
+            result.Warnings.Add($"Ignored {ignored.Count} race(s) that did not start during the livestream ({window}): {string.Join(", ", ids)}{more}.");
         }
 
         raceChapters.Sort((a, b) => a.Offset.CompareTo(b.Offset));
@@ -75,6 +86,20 @@ public static class ChapterBuilder
             result.Warnings.Add($"Only {result.Chapters.Count} chapter(s); YouTube needs at least {MinChapters} to show chapters.");
 
         return result;
+    }
+
+    /// <summary>
+    /// When the race started. A .lif file holds only a time of day, so the date is the day the file was saved, in the
+    /// meet's time zone: FinishLynx saves it just after the race. A start time well after the save time means the race
+    /// ran just before midnight and the file was saved the next day.
+    /// </summary>
+    public static DateTimeOffset RaceStartUtc(RaceStart race, TimeZoneInfo tz)
+    {
+        var saved = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(race.FileWrittenUtc, DateTimeKind.Utc), tz);
+        var local = saved.Date + race.StartTimeOfDay;
+        if (local > saved + SaveTolerance)
+            local = local.AddDays(-1);
+        return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), tz));
     }
 
     public static string Format(IEnumerable<Chapter> chapters)
