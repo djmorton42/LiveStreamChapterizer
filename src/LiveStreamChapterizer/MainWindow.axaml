@@ -2,66 +2,129 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d" d:DesignWidth="820" d:DesignHeight="640"
+        xmlns:controls="using:LiveStreamChapterizer.Controls"
+        mc:Ignorable="d" d:DesignWidth="980" d:DesignHeight="860"
         x:Class="LiveStreamChapterizer.MainWindow"
-        Width="820" Height="680" MinWidth="600" MinHeight="480"
+        Title="Live Stream Chapterizer"
+        Width="980" Height="860" MinWidth="760" MinHeight="640"
+        FontSize="13"
+        Foreground="{StaticResource TextStrongBrush}"
+        Background="{StaticResource AppBackgroundBrush}"
         RequestedThemeVariant="Light"
-        Title="Live Stream Chapterizer">
-    <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto">
-        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
-              Grid.Row="0">
-            <Grid.Styles>
-                <Style Selector="TextBlock.label">
-                    <Setter Property="VerticalAlignment" Value="Center" />
-                    <Setter Property="Margin" Value="0,0,12,0" />
-                </Style>
-                <Style Selector="Grid > :is(Control)">
-                    <Setter Property="Margin" Value="0,4" />
-                </Style>
-            </Grid.Styles>
+        WindowStartupLocation="CenterScreen">
 
-            <TextBlock Classes="label" Grid.Row="0" Text="YouTube video link" />
-            <TextBox x:Name="VideoUrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2"
-                     PlaceholderText="https://www.youtube.com/watch?v=..." />
+    <DockPanel>
+        <!-- ===== Band: chapter count, stream, and the main action ===== -->
+        <Border DockPanel.Dock="Top" Background="{StaticResource BarBackgroundBrush}" Padding="20,12">
+            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="20">
+                <Border Grid.Column="0" Classes="bandTile">
+                    <StackPanel HorizontalAlignment="Center">
+                        <TextBlock Text="CHAPTERS" FontSize="10" FontWeight="Bold" LetterSpacing="1"
+                                   Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" />
+                        <TextBlock x:Name="ChapterCountText" Text="–" FontSize="30" FontWeight="ExtraBold" LineHeight="32"
+                                   Foreground="{StaticResource AccentBrush}" HorizontalAlignment="Center" />
+                    </StackPanel>
+                </Border>
 
-            <TextBlock Classes="label" Grid.Row="1" Text="YouTube API key" />
-            <TextBox x:Name="ApiKeyBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
-                     PasswordChar="•" PlaceholderText="YouTube Data API v3 key" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center" Spacing="2">
+                    <TextBlock x:Name="BandTitleText" Text="Live Stream Chapterizer" FontSize="17" FontWeight="Bold"
+                               Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" />
+                    <TextBlock x:Name="BandSubtitleText" Text="YouTube chapters from FinishLynx race start times" FontSize="12"
+                               Foreground="#FFFFFF" TextTrimming="CharacterEllipsis" />
+                </StackPanel>
 
-            <TextBlock Classes="label" Grid.Row="2" Text="Results folder (.lif)" />
-            <TextBox x:Name="ResultsFolderBox" Grid.Row="2" Grid.Column="1" />
-            <Button x:Name="BrowseResultsButton" Grid.Row="2" Grid.Column="2" Margin="8,4,0,4"
-                    Content="Browse…" Click="BrowseResults_Click" />
+                <Button x:Name="GenerateButton" Grid.Column="2" Classes="bandAction" VerticalAlignment="Center"
+                        Click="Generate_Click">
+                    <StackPanel Orientation="Horizontal" Spacing="8">
+                        <controls:StrokeIcon Data="{StaticResource IconChapters}" Width="16" Height="16"
+                                             StrokeThickness="2.4" VerticalAlignment="Center" />
+                        <TextBlock Text="Create chapters" VerticalAlignment="Center" />
+                    </StackPanel>
+                </Button>
+            </Grid>
+        </Border>
 
-            <TextBlock Classes="label" Grid.Row="3" Text="Output chapter file" />
-            <TextBox x:Name="OutputFileBox" Grid.Row="3" Grid.Column="1" />
-            <Button x:Name="BrowseOutputButton" Grid.Row="3" Grid.Column="2" Margin="8,4,0,4"
-                    Content="Browse…" Click="BrowseOutput_Click" />
+        <!-- ===== Cards ===== -->
+        <Grid Margin="24,20,24,24" RowDefinitions="Auto,Auto,Auto,*" RowSpacing="16">
+            <Grid Grid.Row="0" ColumnDefinitions="*,*" ColumnSpacing="16">
+                <!-- Livestream -->
+                <Border Grid.Column="0" Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Classes="cardTitle" Text="Livestream" />
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="YouTube video link" />
+                            <TextBox x:Name="VideoUrlBox" PlaceholderText="https://www.youtube.com/watch?v=…" />
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="YouTube Data API key" />
+                            <TextBox x:Name="ApiKeyBox" PasswordChar="•" PlaceholderText="Or set YOUTUBE_API_KEY" />
+                            <TextBlock Classes="hint" Text="Used to look up when the stream actually went live." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
 
-            <TextBlock Classes="label" Grid.Row="4" Text="Meet time zone" />
-            <ComboBox x:Name="TimeZoneBox" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
-                      HorizontalAlignment="Stretch" />
+                <!-- Race results -->
+                <Border Grid.Column="1" Classes="card">
+                    <StackPanel Spacing="14">
+                        <TextBlock Classes="cardTitle" Text="Race results" />
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="Results folder (.lif files)" />
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox x:Name="ResultsFolderBox" Classes="mono" FontSize="12" />
+                                <Button Grid.Column="1" Content="Browse…" Click="BrowseResults_Click" />
+                            </Grid>
+                        </StackPanel>
+                        <StackPanel Spacing="6">
+                            <TextBlock Classes="label" Text="Meet time zone" />
+                            <ComboBox x:Name="TimeZoneBox" HorizontalAlignment="Stretch" />
+                            <TextBlock Classes="hint" Text="The time zone of the FinishLynx computer's clock." />
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+            </Grid>
 
-            <TextBlock Classes="label" Grid.Row="5" Text="Lead-in (seconds)" />
-            <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="24">
-                <NumericUpDown x:Name="LeadInBox" Minimum="0" Maximum="600" Increment="5"
-                               FormatString="0" Width="140" Value="0" />
-                <CheckBox x:Name="IncludeRaceIdBox" Content="Prefix titles with race number (e.g. 26A)"
-                          IsChecked="True" />
-            </StackPanel>
+            <!-- Chapter file -->
+            <Border Grid.Row="1" Classes="card">
+                <StackPanel Spacing="14">
+                    <TextBlock Classes="cardTitle" Text="Chapter file" />
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="Output file" />
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox x:Name="OutputFileBox" Classes="mono" FontSize="12" />
+                            <Button Grid.Column="1" Content="Browse…" Click="BrowseOutput_Click" />
+                        </Grid>
+                    </StackPanel>
+                    <StackPanel Spacing="6">
+                        <TextBlock Classes="label" Text="Lead-in" />
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <NumericUpDown x:Name="LeadInBox" Width="120" Minimum="0" Maximum="600" Increment="5"
+                                           Value="0" FormatString="N0" ShowButtonSpinner="True" ClipValueToMinMax="True" />
+                            <TextBlock Classes="hint" Text="seconds before the gun" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </StackPanel>
+                </StackPanel>
+            </Border>
+
+            <controls:MessageBar x:Name="StatusBar" Grid.Row="2" IsVisible="False" />
+
+            <!-- Chapters -->
+            <Border Grid.Row="3" Classes="card">
+                <Grid RowDefinitions="Auto,*" RowSpacing="12">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Classes="cardTitle" Text="Chapters" VerticalAlignment="Center" />
+                        <Button x:Name="CopyButton" Grid.Column="1" IsEnabled="False" Click="Copy_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <controls:StrokeIcon Data="{StaticResource IconCopy}" Width="16" Height="16" VerticalAlignment="Center" />
+                                <TextBlock Text="Copy to clipboard" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <TextBox x:Name="PreviewBox" Grid.Row="1" Classes="mono well" FontSize="12"
+                             IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                             VerticalContentAlignment="Top"
+                             PlaceholderText="Chapters will appear here. Paste them into the video description." />
+                </Grid>
+            </Border>
         </Grid>
-
-        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,12">
-            <Button x:Name="GenerateButton" Content="Create chapter file" Classes="accent"
-                    Padding="16,8" Click="Generate_Click" />
-            <Button x:Name="CopyButton" Content="Copy to clipboard" Padding="16,8"
-                    Click="Copy_Click" IsEnabled="False" />
-        </StackPanel>
-
-        <TextBox x:Name="PreviewBox" Grid.Row="2" IsReadOnly="True" AcceptsReturn="True"
-                 TextWrapping="NoWrap" FontFamily="Menlo, Consolas, monospace"
-                 PlaceholderText="Chapters will appear here" />
-
-        <SelectableTextBlock x:Name="StatusText" Grid.Row="3" Margin="0,10,0,0" TextWrapping="Wrap" />
-    </Grid>
+    </DockPanel>
 </Window>

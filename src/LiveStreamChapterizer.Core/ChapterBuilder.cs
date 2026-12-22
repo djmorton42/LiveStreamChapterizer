@@ -12,9 +12,6 @@ public sealed class ChapterOptions
     /// <summary>Start each chapter this long before the starting gun.</summary>
     public TimeSpan LeadIn { get; init; } = TimeSpan.Zero;
 
-    /// <summary>Prefix each title with the race number (e.g. "26A").</summary>
-    public bool IncludeRaceId { get; init; } = true;
-
     /// <summary>Title of the 0:00 chapter YouTube requires when the first race starts later.</summary>
     public string IntroTitle { get; init; } = "Stream start";
 }
@@ -47,9 +44,8 @@ public static class ChapterBuilder
             var raceUtc = new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(localStart, tz));
             var offset = raceUtc - streamStartUtc - options.LeadIn;
 
-            var title = options.IncludeRaceId && race.RaceId.Length > 0
-                ? $"{race.RaceId} {race.EventName}"
-                : race.EventName;
+            // Heats share an event name, so the race number (e.g. "26A") keeps the titles distinct.
+            var title = race.RaceId.Length > 0 ? $"{race.RaceId} {race.EventName}" : race.EventName;
 
             if (raceUtc < streamStartUtc)
             {

@@ -8,8 +8,8 @@ using System.Threading.Tasks;
 using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
-using Avalonia.Media;
 using Avalonia.Platform.Storage;
+using LiveStreamChapterizer.Controls;
 using LiveStreamChapterizer.Core;
 
 namespace LiveStreamChapterizer;
@@ -33,12 +33,27 @@ public partial class MainWindow : Window
         ResultsFolderBox.Text = _settings.ResultsFolder;
         OutputFileBox.Text = _settings.OutputFile;
         LeadInBox.Value = _settings.LeadInSeconds;
-        IncludeRaceIdBox.IsChecked = _settings.IncludeRaceId;
         var zoneIndex = _timeZones.FindIndex(z => z.Id == _settings.TimeZoneId);
         if (zoneIndex < 0) zoneIndex = _timeZones.FindIndex(z => z.Id == TimeZoneInfo.Local.Id);
+        if (zoneIndex < 0) zoneIndex = _timeZones.FindIndex(z => z.Id == CanonicalLocalZoneId());
+        // Last resort: any zone with the same rules.
+        if (zoneIndex < 0) zoneIndex = _timeZones.FindIndex(z => z.HasSameRules(TimeZoneInfo.Local));
         TimeZoneBox.SelectedIndex = zoneIndex;
 
         Closing += (_, _) => SaveSettings();
+    }
+
+    /// <summary>
+    /// The OS may report an alias (e.g. America/Nipigon) that is not in the list of zones. Map it to the main
+    /// zone for this computer's region (America/Toronto in Canada) via its Windows zone id.
+    /// </summary>
+    private static string? CanonicalLocalZoneId()
+    {
+        var local = TimeZoneInfo.Local.Id;
+        if (!TimeZoneInfo.TryConvertIanaIdToWindowsId(local, out var windowsId))
+            return null;
+        var region = System.Globalization.RegionInfo.CurrentRegion.TwoLetterISORegionName;
+        return TimeZoneInfo.TryConvertWindowsIdToIanaId(windowsId, region, out var iana) ? iana : null;
     }
 
     private void SaveSettings()
@@ -48,7 +63,6 @@ public partial class MainWindow : Window
         _settings.ResultsFolder = ResultsFolderBox.Text ?? "";
         _settings.OutputFile = OutputFileBox.Text ?? "";
         _settings.LeadInSeconds = (int)(LeadInBox.Value ?? 0);
-        _settings.IncludeRaceId = IncludeRaceIdBox.IsChecked == true;
         if (TimeZoneBox.SelectedIndex >= 0)
             _settings.TimeZoneId = _timeZones[TimeZoneBox.SelectedIndex].Id;
         _settings.Save();
@@ -120,7 +134,6 @@ public partial class MainWindow : Window
             {
                 MeetTimeZone = _timeZones[TimeZoneBox.SelectedIndex],
                 LeadIn = TimeSpan.FromSeconds((double)(LeadInBox.Value ?? 0)),
-                IncludeRaceId = IncludeRaceIdBox.IsChecked == true,
             };
             var result = ChapterBuilder.Build(stream.ActualStartUtc, races, options);
             var text = ChapterBuilder.Format(result.Chapters);
@@ -129,13 +142,17 @@ public partial class MainWindow : Window
             PreviewBox.Text = text;
             CopyButton.IsEnabled = true;
 
-            var localStart = TimeZoneInfo.ConvertTime(stream.ActualStartUtc, options.MeetTimeZone);
-            var status = new StringBuilder()
-                .Append($"\"{stream.Title}\" went live {localStart:yyyy-MM-dd HH:mm:ss} ({(options.MeetTimeZone.IsDaylightSavingTime(localStart) ? options.MeetTimeZone.DaylightName : options.MeetTimeZone.StandardName)}). ")
-                .Append($"Wrote {result.Chapters.Count} chapters from {races.Count} races to {output}.");
+            var zone = options.MeetTimeZone;
+            var localStart = TimeZoneInfo.ConvertTime(stream.ActualStartUtc, zone);
+            var zoneName = zone.IsDaylightSavingTime(localStart) ? zone.DaylightName : zone.StandardName;
+            ChapterCountText.Text = result.Chapters.Count.ToString();
+            BandTitleText.Text = string.IsNullOrWhiteSpace(stream.Title) ? stream.VideoId : stream.Title;
+            BandSubtitleText.Text = $"Went live {localStart:dddd d MMMM yyyy, HH:mm:ss} ({zoneName})";
+
+            var status = new StringBuilder($"Wrote {result.Chapters.Count} chapters from {races.Count} races to {output}.");
             foreach (var s in skipped) status.Append("\nSkipped ").Append(s);
             foreach (var w in result.Warnings) status.Append('\n').Append(w);
-            ShowStatus(status.ToString(), skipped.Count + result.Warnings.Count > 0 ? Brushes.DarkOrange : Brushes.DarkGreen);
+            ShowStatus(status.ToString(), skipped.Count + result.Warnings.Count > 0 ? MessageKind.Warning : MessageKind.Success);
         }
         catch (Exception ex)
         {
@@ -152,15 +169,16 @@ public partial class MainWindow : Window
         if (Clipboard is { } clipboard && !string.IsNullOrEmpty(PreviewBox.Text))
         {
             await clipboard.SetTextAsync(PreviewBox.Text);
-            ShowStatus("Chapters copied to the clipboard; paste them into the video description.", Brushes.DarkGreen);
+            ShowStatus("Chapters copied to the clipboard. Paste them into the video description.", MessageKind.Success);
         }
     }
 
-    private void ShowStatus(string message, IBrush? brush = null)
+    private void ShowStatus(string message, MessageKind kind = MessageKind.Info)
     {
-        StatusText.Text = message;
-        StatusText.Foreground = brush ?? Brushes.Black;
+        StatusBar.Text = message;
+        StatusBar.Kind = kind;
+        StatusBar.IsVisible = true;
     }
 
-    private void ShowError(string message) => ShowStatus(message, Brushes.Firebrick);
+    private void ShowError(string message) => ShowStatus(message, MessageKind.Error);
 }

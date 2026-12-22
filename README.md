@@ -9,6 +9,7 @@ Builds a YouTube chapter list for a speed skating livestream from FinishLynx `.l
 
 The output is plain `H:MM:SS Title` lines; paste them into the video description.
 YouTube only shows chapters if the first one is at `0:00`, there are at least 3, and each lasts at least 10 seconds.
+Titles are the race number and event name (e.g. `26A Open Women A 1500m Heat (2 + 4)`).
 The app adds a `0:00 Stream start` chapter when needed and warns about the other rules.
 
 ## Run

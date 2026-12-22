@@ -1,0 +1,61 @@
+<!-- All colours of the app. The palette is the one GcpvLynx and WebLynx2 share, so the apps look related.
+     Use them with {StaticResource NameBrush}. -->
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <!-- Main text and values: the navy of the logo. -->
+    <SolidColorBrush x:Key="TextStrongBrush" Color="#13202E" />
+    <!-- Labels, captions, hints and secondary values. -->
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#5B6775" />
+    <!-- The accent: the logo blue, dark enough for white text (4.9:1). App.axaml gives it to the Fluent theme. -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#1777B0" />
+    <SolidColorBrush x:Key="RowHoverBrush" Color="#EEF5FB" />
+
+    <!-- The window behind the cards. -->
+    <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F0F3F6" />
+    <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF" />
+    <!-- A read-only value box, such as the chapter preview. -->
+    <SolidColorBrush x:Key="WellBackgroundBrush" Color="#F3F6F9" />
+    <SolidColorBrush x:Key="BorderSubtleBrush" Color="#DCE3EA" />
+    <SolidColorBrush x:Key="BorderBrush" Color="#D5DCE4" />
+    <SolidColorBrush x:Key="BorderStrongBrush" Color="#C3CCD6" />
+
+    <!-- The band at the top: a gradient from the logo blue (the accent) to the logo navy. The blocks on it are white cards. -->
+    <LinearGradientBrush x:Key="BarBackgroundBrush" StartPoint="0%,0%" EndPoint="100%,0%">
+        <GradientStop Offset="0" Color="#1777B0" />
+        <GradientStop Offset="1" Color="#13202E" />
+    </LinearGradientBrush>
+    <SolidColorBrush x:Key="BarMutedTextBrush" Color="#B4C2D3" />
+
+    <!-- Secondary buttons: white with a thin border and navy text. These keys replace the theme's own button colours. -->
+    <SolidColorBrush x:Key="ButtonBackground" Color="#FFFFFF" />
+    <SolidColorBrush x:Key="ButtonBackgroundPointerOver" Color="#EAF4FB" />
+    <SolidColorBrush x:Key="ButtonBackgroundPressed" Color="#D6ECF9" />
+    <SolidColorBrush x:Key="ButtonBackgroundDisabled" Color="#F5F7F9" />
+    <SolidColorBrush x:Key="ButtonBorderBrush" Color="#C3CCD6" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPointerOver" Color="#7FB3D6" />
+    <SolidColorBrush x:Key="ButtonBorderBrushPressed" Color="#5C9CC8" />
+    <SolidColorBrush x:Key="ButtonBorderBrushDisabled" Color="#DCE3EA" />
+    <SolidColorBrush x:Key="ButtonForeground" Color="#13202E" />
+    <SolidColorBrush x:Key="ButtonForegroundPointerOver" Color="#13202E" />
+    <SolidColorBrush x:Key="ButtonForegroundPressed" Color="#13202E" />
+    <SolidColorBrush x:Key="ButtonForegroundDisabled" Color="#8A94A0" />
+
+    <!-- Message bar kinds (text 4.5:1 or more on its background). -->
+    <SolidColorBrush x:Key="InfoTextBrush" Color="#0B4F7C" />
+    <SolidColorBrush x:Key="InfoBackgroundBrush" Color="#E6F2FB" />
+    <SolidColorBrush x:Key="InfoBorderBrush" Color="#B9D9F0" />
+    <SolidColorBrush x:Key="SuccessTextBrush" Color="#1E6B34" />
+    <SolidColorBrush x:Key="SuccessBackgroundBrush" Color="#E3F4E8" />
+    <SolidColorBrush x:Key="SuccessBorderBrush" Color="#B5DFC1" />
+    <SolidColorBrush x:Key="WarningTextBrush" Color="#6B4800" />
+    <SolidColorBrush x:Key="WarningBackgroundBrush" Color="#FFF1CC" />
+    <SolidColorBrush x:Key="WarningBorderBrush" Color="#F0D58A" />
+    <SolidColorBrush x:Key="ErrorTextBrush" Color="#8A1C14" />
+    <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="#FDE2E1" />
+    <SolidColorBrush x:Key="ErrorBorderBrush" Color="#F2B8B5" />
+
+    <!-- The Create chapters button on the band, like WebLynx2's Start server button. -->
+    <SolidColorBrush x:Key="StartButtonBrush" Color="#1E7A3C" />
+    <SolidColorBrush x:Key="StartButtonPointerOverBrush" Color="#18652F" />
+    <SolidColorBrush x:Key="StartButtonDisabledBrush" Color="#40FFFFFF" />
+</ResourceDictionary>
