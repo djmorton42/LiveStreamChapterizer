@@ -3,4 +3,7 @@
     <Project Path="src/LiveStreamChapterizer.Core/LiveStreamChapterizer.Core.csproj" />
     <Project Path="src/LiveStreamChapterizer/LiveStreamChapterizer.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/LiveStreamChapterizer.Tests/LiveStreamChapterizer.Tests.csproj" />
+  </Folder>
 </Solution>

@@ -40,6 +40,8 @@ jobs:
           esac
           echo "$latest -> v$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Test
+        run: dotnet test
       - name: Build the packages
         env:
           VERSION: ${{ steps.version.outputs.version }}

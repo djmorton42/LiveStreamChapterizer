@@ -45,7 +45,7 @@ public partial class MainWindow : Window
         ResultsFolderBox.Text = _settings.ResultsFolder;
         LeadInBox.Value = _settings.LeadInSeconds;
         var zoneIndex = _timeZones.FindIndex(z => z.Id == _settings.TimeZoneId);
-        if (zoneIndex < 0) zoneIndex = _timeZones.FindIndex(z => z.Id == LocalTimeZoneId());
+        if (zoneIndex < 0) zoneIndex = _timeZones.FindIndex(z => z.Id == LocalTimeZone.Id());
         // Last resort: any zone with the same offsets and daylight saving rules.
         if (zoneIndex < 0) zoneIndex = _timeZones.FindIndex(z => z.HasSameRules(TimeZoneInfo.Local));
         TimeZoneBox.SelectedIndex = zoneIndex;
@@ -61,33 +61,6 @@ public partial class MainWindow : Window
         LeadInBox.ValueChanged += (_, _) => Recompute();
         TimeZoneBox.SelectionChanged += (_, _) => Recompute();
         ToolTip.SetTip(ExitButton, OperatingSystem.IsMacOS() ? "Exit (⌘Q)" : "Exit (Ctrl+Q)");
-    }
-
-    /// <summary>
-    /// The IANA id of this computer's time zone. On macOS, .NET can report the wrong id: /usr/share/zoneinfo is a link
-    /// to /var/db/timezone/zoneinfo, so .NET fails to read the name from the /etc/localtime link and instead picks the
-    /// first zone file with the same bytes (e.g. America/Nipigon for America/Toronto), which may not be in the zone list.
-    /// Reading the link target ourselves gives the zone that is actually set.
-    /// </summary>
-    private static string LocalTimeZoneId()
-    {
-        // An explicit TZ variable is what .NET (and every other program) honours first.
-        if (string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TZ")) && !OperatingSystem.IsWindows())
-        {
-            try
-            {
-                var target = new FileInfo("/etc/localtime").LinkTarget;
-                const string marker = "/zoneinfo/";
-                var at = target?.LastIndexOf(marker, StringComparison.Ordinal) ?? -1;
-                if (at >= 0)
-                    return target![(at + marker.Length)..];
-            }
-            catch (IOException)
-            {
-                // Not a link, or unreadable: use what .NET reports.
-            }
-        }
-        return TimeZoneInfo.Local.Id;
     }
 
     private void SaveSettings()

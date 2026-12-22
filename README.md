@@ -44,6 +44,9 @@ The form's values, including the key, are saved in plain text in
 ## Build and release
 
 - `./run.sh` builds and runs the app with the installed .NET SDK.
+- `./test.sh` runs the tests (`tests/LiveStreamChapterizer.Tests`, xUnit). They use small made-up `.lif` files and
+  canned YouTube replies, so they need no meet data or network. The **Tests** GitHub action runs them on every push,
+  on Windows and Linux, and the release action runs them before it builds.
 - `./build.sh [version]` makes self-contained executables (no .NET install needed) and zips them into `dist/`:
   Windows x64, macOS Apple silicon and macOS Intel.
 - The **Build and Release** GitHub action (run it from the Actions tab) bumps the version from the latest `v*` tag,
