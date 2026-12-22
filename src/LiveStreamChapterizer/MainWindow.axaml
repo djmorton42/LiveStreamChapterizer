@@ -56,9 +56,9 @@
                             <TextBox x:Name="VideoUrlBox" PlaceholderText="https://www.youtube.com/watch?v=…" />
                         </StackPanel>
                         <StackPanel Spacing="6">
-                            <TextBlock Classes="label" Text="YouTube Data API key" />
+                            <TextBlock Classes="label" Text="YouTube Data API key (optional)" />
                             <TextBox x:Name="ApiKeyBox" PasswordChar="•" PlaceholderText="Or set YOUTUBE_API_KEY" />
-                            <TextBlock Classes="hint" Text="Used to look up when the stream actually went live." />
+                            <TextBlock Classes="hint" Text="Used to look up when the stream went live. Without a key, or if the API fails, the time is read from the video's public page." />
                         </StackPanel>
                     </StackPanel>
                 </Border>

@@ -4,23 +4,51 @@ using System.Text.RegularExpressions;
 
 namespace LiveStreamChapterizer.Core;
 
-public sealed record LiveStreamInfo(string VideoId, string Title, DateTimeOffset ActualStartUtc);
+public enum StartTimeSource { YouTubeApi, PublicWatchPage }
+
+/// <param name="ApiError">When the public page was used because the API failed, why the API failed.</param>
+public sealed record LiveStreamInfo(
+    string VideoId, string Title, DateTimeOffset ActualStartUtc, StartTimeSource Source, string? ApiError = null);
 
 public sealed partial class YouTubeClient(HttpClient http)
 {
     /// <summary>
-    /// Looks up the wall-clock time the live broadcast actually started, using the YouTube Data API v3
-    /// (videos.list, part=liveStreamingDetails).
+    /// Finds the wall-clock time the live broadcast actually started. Uses the YouTube Data API v3
+    /// (videos.list, part=liveStreamingDetails) when there is a key; without a key, or if the API call fails,
+    /// it reads the same time from the video's public watch page.
     /// </summary>
-    public async Task<LiveStreamInfo> GetLiveStreamStartAsync(string videoUrlOrId, string apiKey, CancellationToken ct = default)
+    public async Task<LiveStreamInfo> GetLiveStreamStartAsync(string videoUrlOrId, string? apiKey, CancellationToken ct = default)
     {
         var videoId = ExtractVideoId(videoUrlOrId)
             ?? throw new ArgumentException($"Could not find a YouTube video id in '{videoUrlOrId}'.");
-        if (string.IsNullOrWhiteSpace(apiKey))
-            throw new ArgumentException("A YouTube Data API key is required.");
 
+        string? apiError = null;
+        if (!string.IsNullOrWhiteSpace(apiKey))
+        {
+            try
+            {
+                return await FromApiAsync(videoId, apiKey.Trim(), ct);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException || !ct.IsCancellationRequested)
+            {
+                apiError = ex.Message;
+            }
+        }
+
+        try
+        {
+            return await FromWatchPageAsync(videoId, ct) with { ApiError = apiError };
+        }
+        catch (Exception ex) when (apiError is not null && (ex is not OperationCanceledException || !ct.IsCancellationRequested))
+        {
+            throw new InvalidOperationException($"{apiError} The public watch page did not work either: {ex.Message}", ex);
+        }
+    }
+
+    private async Task<LiveStreamInfo> FromApiAsync(string videoId, string apiKey, CancellationToken ct)
+    {
         var url = "https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,snippet"
-                  + $"&id={Uri.EscapeDataString(videoId)}&key={Uri.EscapeDataString(apiKey.Trim())}";
+                  + $"&id={Uri.EscapeDataString(videoId)}&key={Uri.EscapeDataString(apiKey)}";
         using var response = await http.GetAsync(url, ct);
         var body = await response.Content.ReadAsStringAsync(ct);
         using var doc = JsonDocument.Parse(body);
@@ -30,25 +58,65 @@ public sealed partial class YouTubeClient(HttpClient http)
         {
             var message = root.TryGetProperty("error", out var err) && err.TryGetProperty("message", out var m)
                 ? m.GetString() : response.ReasonPhrase;
-            throw new InvalidOperationException($"YouTube API error ({(int)response.StatusCode}): {message}");
+            throw new InvalidOperationException($"YouTube API error ({(int)response.StatusCode}): {StripTags(message)}");
         }
 
         if (!root.TryGetProperty("items", out var items) || items.GetArrayLength() == 0)
-            throw new InvalidOperationException($"YouTube returned no video with id '{videoId}' (is it private?).");
+            throw new InvalidOperationException($"YouTube API returned no video with id '{videoId}' (is it private?).");
 
         var item = items[0];
         var title = item.TryGetProperty("snippet", out var snippet) && snippet.TryGetProperty("title", out var t)
             ? t.GetString() ?? "" : "";
 
         if (!item.TryGetProperty("liveStreamingDetails", out var live))
-            throw new InvalidOperationException("This video was not a livestream (it has no liveStreamingDetails).");
+            throw new InvalidOperationException("YouTube API: this video was not a livestream.");
         if (!live.TryGetProperty("actualStartTime", out var start))
-            throw new InvalidOperationException("The livestream has no actual start time yet (has it started?).");
+            throw new InvalidOperationException("YouTube API: the livestream has no actual start time yet (has it started?).");
 
-        var startUtc = DateTimeOffset.Parse(start.GetString()!, CultureInfo.InvariantCulture,
-            DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
-        return new LiveStreamInfo(videoId, title, startUtc);
+        return new LiveStreamInfo(videoId, title, ParseUtc(start.GetString()!), StartTimeSource.YouTubeApi);
     }
+
+    /// <summary>
+    /// Reads <c>liveBroadcastDetails.startTimestamp</c> from the public watch page. This is not an official API:
+    /// YouTube can change the page at any time, which is why the Data API is tried first.
+    /// </summary>
+    private async Task<LiveStreamInfo> FromWatchPageAsync(string videoId, CancellationToken ct)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Get, $"https://www.youtube.com/watch?v={Uri.EscapeDataString(videoId)}");
+        request.Headers.TryAddWithoutValidation("User-Agent", "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko)");
+        request.Headers.TryAddWithoutValidation("Accept-Language", "en");
+        // Skips the cookie-consent page served to visitors in some countries.
+        request.Headers.TryAddWithoutValidation("Cookie", "CONSENT=YES+");
+        using var response = await http.SendAsync(request, ct);
+        if (!response.IsSuccessStatusCode)
+            throw new InvalidOperationException($"YouTube watch page returned {(int)response.StatusCode} {response.ReasonPhrase}.");
+        var html = await response.Content.ReadAsStringAsync(ct);
+
+        var details = LiveBroadcastDetailsRegex().Match(html);
+        if (!details.Success)
+            throw new InvalidOperationException("The video's public page has no livestream details (was it a livestream, and is it public or unlisted?).");
+        var start = StartTimestampRegex().Match(details.Value);
+        if (!start.Success)
+            throw new InvalidOperationException("The video's public page has no livestream start time (has the stream started?).");
+
+        var titleMatch = TitleMetaRegex().Match(html);
+        var title = titleMatch.Success ? System.Net.WebUtility.HtmlDecode(titleMatch.Groups[1].Value) : "";
+        return new LiveStreamInfo(videoId, title, ParseUtc(start.Groups[1].Value), StartTimeSource.PublicWatchPage);
+    }
+
+    private static DateTimeOffset ParseUtc(string text) =>
+        DateTimeOffset.Parse(text, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal);
+
+    private static string? StripTags(string? s) => s is null ? null : Regex.Replace(s, "<[^>]+>", "");
+
+    [GeneratedRegex("\"liveBroadcastDetails\"\\s*:\\s*\\{[^}]*\\}")]
+    private static partial Regex LiveBroadcastDetailsRegex();
+
+    [GeneratedRegex("\"startTimestamp\"\\s*:\\s*\"([^\"]+)\"")]
+    private static partial Regex StartTimestampRegex();
+
+    [GeneratedRegex("<meta\\s+name=\"title\"\\s+content=\"([^\"]*)\"")]
+    private static partial Regex TitleMetaRegex();
 
     public static string? ExtractVideoId(string input)
     {

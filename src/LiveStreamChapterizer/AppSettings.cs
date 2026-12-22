@@ -11,7 +11,7 @@ public sealed class AppSettings
     public string ApiKey { get; set; } = "";
     public string ResultsFolder { get; set; } = "";
     public string OutputFile { get; set; } = "";
-    public string TimeZoneId { get; set; } = TimeZoneInfo.Local.Id;
+    public string TimeZoneId { get; set; } = "";
     public int LeadInSeconds { get; set; }
 
     private static string FilePath => Path.Combine(

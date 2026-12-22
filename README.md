@@ -3,6 +3,8 @@
 Builds a YouTube chapter list for a speed skating livestream from FinishLynx `.lif` result files.
 
 1. The YouTube Data API v3 (`videos.list`, `part=liveStreamingDetails`) gives the stream's `actualStartTime` (UTC).
+   Without an API key, or if the API call fails, the app reads `liveBroadcastDetails.startTimestamp` from the video's
+   public watch page instead. That page is not an official API and YouTube may change it, so the API is tried first.
 2. Each `.lif` header line gives the race number, event name and the start time of day (field 11).
 3. The start times are read in the chosen meet time zone, on the date the stream started there.
    Each chapter's offset is race start minus stream start, less an optional lead-in.
@@ -18,8 +20,9 @@ The app adds a `0:00 Stream start` chapter when needed and warns about the other
 dotnet run --project src/LiveStreamChapterizer
 ```
 
-## API key
+## API key (optional)
 
+The key can come from any Google account; it does not need access to the channel. It reads public and unlisted videos, not private ones.
 Create a key in Google Cloud Console (APIs & Services → enable "YouTube Data API v3" → Credentials → API key).
 Paste it into the app, or set `YOUTUBE_API_KEY` in the environment.
 The form's values, including the key, are saved in plain text in
