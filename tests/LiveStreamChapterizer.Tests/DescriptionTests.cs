@@ -73,6 +73,7 @@ public class DescriptionTests
     [Theory]
     [InlineData("0:00 U<12 Final\n")]
     [InlineData("0:00 Age 14> Final\n")]
+    [InlineData("<b>0:00 Final</b>\n")]
     public void Angle_brackets_are_not_allowed(string text) =>
         Assert.Equal(
             "A chapter title contains < or >, which YouTube does not allow in descriptions.",

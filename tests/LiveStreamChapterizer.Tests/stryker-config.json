@@ -1,0 +1,6 @@
+{
+  "stryker-config": {
+    "project": "LiveStreamChapterizer.Core.csproj",
+    "test-runner": "mtp"
+  }
+}

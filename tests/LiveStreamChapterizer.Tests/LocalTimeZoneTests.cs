@@ -11,6 +11,7 @@ public class LocalTimeZoneTests
     [InlineData("/usr/share/zoneinfo/America/Argentina/Buenos_Aires", "America/Argentina/Buenos_Aires")]
     [InlineData("../usr/share/zoneinfo/Europe/London", "Europe/London")]
     [InlineData("/usr/share/zoneinfo/UTC", "UTC")]
+    [InlineData("/zoneinfo/America/Toronto", "America/Toronto")]
     public void Zone_name_is_the_part_of_the_link_after_zoneinfo(string target, string expected) =>
         Assert.Equal(expected, LocalTimeZone.IdFromLocaltimeLink(target));
 
@@ -28,5 +29,34 @@ public class LocalTimeZoneTests
         var id = LocalTimeZone.Id();
 
         Assert.True(TimeZoneInfo.TryFindSystemTimeZoneById(id, out _), $"'{id}' is not a known time zone.");
+    }
+
+    // These two read and set the TZ variable, so they stay in this class, whose tests run one at a time.
+
+    [Fact]
+    public void Without_tz_the_zone_comes_from_the_etc_localtime_link()
+    {
+        if (OperatingSystem.IsWindows() || !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("TZ")))
+            Assert.Skip("Needs a Mac or Linux computer with no TZ variable.");
+        var expected = LocalTimeZone.IdFromLocaltimeLink(new FileInfo("/etc/localtime").LinkTarget);
+        if (expected is null)
+            Assert.Skip("/etc/localtime is not a link into a zoneinfo folder.");
+
+        Assert.Equal(expected, LocalTimeZone.Id());
+    }
+
+    [Fact]
+    public void With_tz_set_the_zone_is_the_one_dotnet_reports()
+    {
+        var previous = Environment.GetEnvironmentVariable("TZ");
+        Environment.SetEnvironmentVariable("TZ", "America/Regina");
+        try
+        {
+            Assert.Equal(TimeZoneInfo.Local.Id, LocalTimeZone.Id());
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("TZ", previous);
+        }
     }
 }

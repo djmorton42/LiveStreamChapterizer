@@ -67,6 +67,7 @@ public class LifReaderTests
     [InlineData("5A,1,1,Final,,,,,,,", "no start time recorded")]
     [InlineData("5A,1,1,Final,,,,,,,not a time", "unreadable start time 'not a time'")]
     [InlineData("5A,1,1,Final", "header line has too few fields")]
+    [InlineData("5A,1,1,Final,,,,,,", "header line has too few fields")]
     public void Race_without_a_usable_start_time_is_skipped_with_a_reason(string header, string expectedReason)
     {
         using var folder = new TempFolder();
@@ -109,6 +110,9 @@ public class LifReaderTests
     [InlineData("a,,c,", new[] { "a", "", "c", "" })]
     [InlineData("\"x, y\",z", new[] { "x, y", "z" })]
     [InlineData("\"say \"\"hi\"\"\",z", new[] { "say \"hi\"", "z" })]
+    [InlineData("\"a\"\",b\",c", new[] { "a\",b", "c" })]
+    [InlineData("x,\"end\"", new[] { "x", "end" })]
+    [InlineData("\"\"\"x\"\"\"", new[] { "\"x\"" })]
     public void Csv_fields_are_split_with_quotes(string line, string[] expected) =>
         Assert.Equal(expected, LifReader.SplitCsv(line));
 }

@@ -483,3 +483,6 @@ $RECYCLE.BIN/
 
 # build.sh output
 dist/
+
+# Mutation testing
+StrykerOutput/

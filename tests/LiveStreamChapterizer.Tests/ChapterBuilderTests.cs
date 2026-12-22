@@ -344,6 +344,8 @@ public class ChapterBuilderTests
     [InlineData("https://www.youtube.com/watch?v=40mnPDa_T3Y&t=12160s&list=x", "03:22:40")]
     [InlineData("https://youtu.be/40mnPDa_T3Y?t=3h22m40s", "03:22:40")]
     [InlineData("https://youtu.be/40mnPDa_T3Y?t=22m", "00:22:00")]
+    [InlineData("?t=12160", "03:22:40")]
+    [InlineData("&t=3h22m40s", "03:22:40")]
     public void Video_time_is_read_from_a_time_or_a_youtube_link(string text, string expected)
     {
         Assert.True(ChapterBuilder.TryParseVideoTime(text, out var time));
@@ -360,4 +362,86 @@ public class ChapterBuilderTests
     [InlineData("https://youtu.be/40mnPDa_T3Y?t=")]
     public void Unreadable_video_time_is_rejected(string? text) =>
         Assert.False(ChapterBuilder.TryParseVideoTime(text, out _));
+
+    // ===== Edge cases found by mutation testing =====
+
+    [Fact]
+    public void Race_at_the_exact_moment_the_stream_ended_is_included()
+    {
+        var result = Build([Race("1A", "9:00:00"), Race("1B", "9:10:00"), Race("1C", "9:20:00")],
+            end: DateTimeOffset.Parse("2026-11-08T14:20:00Z"));
+
+        Assert.Equal(["1A", "1B", "1C"], result.Races.Select(r => r.RaceId));
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void Ignored_race_warning_for_a_stream_still_live_gives_only_its_start()
+    {
+        using var _ = new InvariantCultureScope();
+        var result = ChapterBuilder.Build(StreamStart, null,
+            [Race("1A", "7:30:00"), Race("2A", "9:00:00"), Race("2B", "9:10:00")], Options());
+
+        Assert.Equal(["Ignored 1 race(s) that did not start during the livestream (from Sun 8 Nov 08:00): 1A."], result.Warnings);
+    }
+
+    [Fact]
+    public void Correction_on_the_first_race_of_the_stream_is_applied()
+    {
+        // 26A is predicted at 59:53; the gun is really at 1:00:30.
+        var result = Build(Day2Races, Options(corrections: new TimingCorrection("26A", new TimeSpan(1, 0, 30))));
+
+        Assert.Equal(new TimeSpan(1, 0, 30), Gun(result, "26A"));
+        Assert.Equal(TimeSpan.FromSeconds(37), result.Races.Single(r => r.RaceId == "39E").Shift);
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void Correction_that_moves_a_race_before_the_one_ahead_of_it_keeps_chapters_in_order()
+    {
+        // 1B's gun was predicted 30 s after 1A's, but the correction puts it 66 s before.
+        var result = Build([Race("1A", "9:00:00"), Race("1B", "9:00:30"), Race("1C", "9:20:00")],
+            Options(corrections: new TimingCorrection("1B", new TimeSpan(0, 58, 0))));
+
+        Assert.Equal(result.Chapters.Select(c => c.Offset).Order(), result.Chapters.Select(c => c.Offset));
+        Assert.Equal(["Stream start", "1B Event 1B", "1A Event 1A", "1C Event 1C"], result.Chapters.Select(c => c.Title));
+    }
+
+    [Fact]
+    public void Several_races_inside_the_lead_in_all_start_at_0_00()
+    {
+        // Guns at 0:11 and 0:26, with a 30 s lead-in.
+        var result = Build([Race("1A", "8:01:05"), Race("1B", "8:01:20"), Race("1C", "8:20:00")], Options(leadInSeconds: 30));
+
+        Assert.All(result.Chapters, c => Assert.True(c.Offset >= TimeSpan.Zero, $"{c.Title} is at {c.Offset}"));
+        Assert.Equal(TimeSpan.Zero, result.Chapters[1].Offset);
+    }
+
+    [Fact]
+    public void No_races_gives_only_the_stream_start_chapter_and_a_warning()
+    {
+        using var _ = new InvariantCultureScope();
+        var result = Build([]);
+
+        Assert.Equal(["0:00 Stream start"], Lines(result));
+        Assert.Equal(["Only 1 chapter(s); YouTube needs at least 3 to show chapters."], result.Warnings);
+    }
+
+    [Fact]
+    public void Exactly_three_chapters_exactly_ten_seconds_apart_meet_youtubes_rules()
+    {
+        // Stream start at 0:00, then guns at 0:10 and 0:20.
+        var result = Build([Race("1A", "8:01:04"), Race("1B", "8:01:14")]);
+
+        Assert.Equal(["0:00 Stream start", "0:10 1A Event 1A", "0:20 1B Event 1B"], Lines(result));
+        Assert.Empty(result.Warnings);
+    }
+
+    [Fact]
+    public void Start_time_exactly_an_hour_after_the_save_time_stays_on_the_same_day()
+    {
+        var race = Race("1A", new TimeSpan(10, 0, 0), new DateTime(2026, 11, 8, 9, 0, 0));
+
+        Assert.Equal(DateTimeOffset.Parse("2026-11-08T15:00:00Z"), ChapterBuilder.RaceStartUtc(race, Toronto));
+    }
 }
