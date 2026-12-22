@@ -58,6 +58,9 @@
     <SolidColorBrush x:Key="ErrorBackgroundBrush" Color="#FDE2E1" />
     <SolidColorBrush x:Key="ErrorBorderBrush" Color="#F2B8B5" />
 
+    <!-- The Exit button under the pointer (WebLynx2). -->
+    <SolidColorBrush x:Key="DangerTextBrush" Color="#B42318" />
+
     <!-- The Create chapters button on the band, like WebLynx2's Start server button. -->
     <SolidColorBrush x:Key="StartButtonBrush" Color="#1E7A3C" />
     <SolidColorBrush x:Key="StartButtonPointerOverBrush" Color="#18652F" />

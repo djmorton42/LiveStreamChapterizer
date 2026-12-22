@@ -6,6 +6,7 @@ using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
@@ -40,6 +41,8 @@ public partial class MainWindow : Window
         TimeZoneBox.SelectedIndex = zoneIndex;
 
         Closing += (_, _) => SaveSettings();
+        KeyDown += MainWindow_KeyDown;
+        ToolTip.SetTip(ExitButton, OperatingSystem.IsMacOS() ? "Exit (⌘Q)" : "Exit (Ctrl+Q)");
     }
 
     /// <summary>
@@ -187,6 +190,18 @@ public partial class MainWindow : Window
         finally
         {
             GenerateButton.IsEnabled = true;
+        }
+    }
+
+    private void Exit_Click(object? sender, RoutedEventArgs e) => Close();
+
+    /// <summary>Ctrl+Q exits on Windows and Linux. macOS gets ⌘Q from its standard app menu.</summary>
+    private void MainWindow_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (!OperatingSystem.IsMacOS() && e.Key == Key.Q && e.KeyModifiers == KeyModifiers.Control)
+        {
+            e.Handled = true;
+            Close();
         }
     }
 

@@ -86,6 +86,20 @@
         <Setter Property="Foreground" Value="#A6FFFFFF" />
     </Style>
 
+    <!-- Exit, on the band: quiet (outlined white) until hovered, then red, like WebLynx2's Exit button. -->
+    <Style Selector="Button.bandExit">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="BorderBrush" Value="#59FFFFFF" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="#FFFFFF" />
+        <Setter Property="Height" Value="38" />
+    </Style>
+    <Style Selector="Button.bandExit:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="#FDEDEC" />
+        <Setter Property="BorderBrush" Value="#FDEDEC" />
+        <Setter Property="Foreground" Value="{StaticResource DangerTextBrush}" />
+    </Style>
+
     <!-- The message bar (GcpvLynx): one look for all messages, with an icon and colours for its kind. -->
     <Style Selector="controls|MessageBar">
         <Setter Property="Template">
