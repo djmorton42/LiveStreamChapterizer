@@ -93,6 +93,7 @@
                             <TextBox x:Name="OutputFileBox" Classes="mono" FontSize="12" />
                             <Button Grid.Column="1" Content="Browse…" Click="BrowseOutput_Click" />
                         </Grid>
+                        <TextBlock Classes="hint" Text="A file with a link to each chapter is written next to it (chapters.txt → chapters-links.txt)." />
                     </StackPanel>
                     <StackPanel Spacing="6">
                         <TextBlock Classes="label" Text="Lead-in" />
@@ -109,21 +110,29 @@
 
             <!-- Chapters -->
             <Border Grid.Row="3" Classes="card">
-                <Grid RowDefinitions="Auto,*" RowSpacing="12">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Classes="cardTitle" Text="Chapters" VerticalAlignment="Center" />
-                        <Button x:Name="CopyButton" Grid.Column="1" IsEnabled="False" Click="Copy_Click">
-                            <StackPanel Orientation="Horizontal" Spacing="8">
-                                <controls:StrokeIcon Data="{StaticResource IconCopy}" Width="16" Height="16" VerticalAlignment="Center" />
-                                <TextBlock Text="Copy to clipboard" VerticalAlignment="Center" />
-                            </StackPanel>
-                        </Button>
-                    </Grid>
-                    <TextBox x:Name="PreviewBox" Grid.Row="1" Classes="mono well" FontSize="12"
-                             IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
-                             VerticalContentAlignment="Top"
-                             PlaceholderText="Chapters will appear here. Paste them into the video description." />
-                </Grid>
+                <!-- The tabs are the card's header; Copy sits at the right end of the tab strip. -->
+                <Panel>
+                    <TabControl x:Name="PreviewTabs">
+                        <TabItem Header="Chapter list">
+                            <TextBox x:Name="PreviewBox" Classes="mono well" FontSize="12"
+                                     IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                     VerticalContentAlignment="Top"
+                                     PlaceholderText="Chapters will appear here. Paste them into the video description." />
+                        </TabItem>
+                        <TabItem Header="Links">
+                            <TextBox x:Name="LinksBox" Classes="mono well" FontSize="12"
+                                     IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
+                                     VerticalContentAlignment="Top"
+                                     PlaceholderText="A link to the start of each chapter will appear here." />
+                        </TabItem>
+                    </TabControl>
+                    <Button x:Name="CopyButton" HorizontalAlignment="Right" VerticalAlignment="Top" IsEnabled="False" Click="Copy_Click">
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <controls:StrokeIcon Data="{StaticResource IconCopy}" Width="16" Height="16" VerticalAlignment="Center" />
+                            <TextBlock Text="Copy to clipboard" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </Panel>
             </Border>
         </Grid>
     </DockPanel>

@@ -150,7 +150,11 @@ public partial class MainWindow : Window
             var result = ChapterBuilder.Build(stream.ActualStartUtc, races, options);
             var text = ChapterBuilder.Format(result.Chapters);
 
+            var linksFile = ChapterBuilder.LinksFilePath(output);
             await File.WriteAllTextAsync(output, text, new UTF8Encoding(false));
+            var links = ChapterBuilder.FormatLinks(result.Chapters, stream.VideoId);
+            await File.WriteAllTextAsync(linksFile, links, new UTF8Encoding(false));
+            LinksBox.Text = links;
             PreviewBox.Text = text;
             CopyButton.IsEnabled = true;
 
@@ -161,7 +165,7 @@ public partial class MainWindow : Window
             BandTitleText.Text = string.IsNullOrWhiteSpace(stream.Title) ? stream.VideoId : stream.Title;
             BandSubtitleText.Text = $"Went live {localStart:dddd d MMMM yyyy, HH:mm:ss} ({zoneName})";
 
-            var status = new StringBuilder($"Wrote {result.Chapters.Count} chapters from {races.Count} races to {output}.");
+            var status = new StringBuilder($"Wrote {result.Chapters.Count} chapters from {races.Count} races to {output}, and links to each chapter to {linksFile}.");
             var warn = skipped.Count + result.Warnings.Count > 0;
             if (stream.Source == StartTimeSource.YouTubeApi)
                 status.Append(" Start time from the YouTube API.");
@@ -188,10 +192,15 @@ public partial class MainWindow : Window
 
     private async void Copy_Click(object? sender, RoutedEventArgs e)
     {
-        if (Clipboard is { } clipboard && !string.IsNullOrEmpty(PreviewBox.Text))
+        // Copy whatever the selected tab shows: the chapter list or the links.
+        var showingLinks = PreviewTabs.SelectedIndex == 1;
+        var text = showingLinks ? LinksBox.Text : PreviewBox.Text;
+        if (Clipboard is { } clipboard && !string.IsNullOrEmpty(text))
         {
-            await clipboard.SetTextAsync(PreviewBox.Text);
-            ShowStatus("Chapters copied to the clipboard. Paste them into the video description.", MessageKind.Success);
+            await clipboard.SetTextAsync(text);
+            ShowStatus(showingLinks
+                ? "Chapter links copied to the clipboard."
+                : "Chapters copied to the clipboard. Paste them into the video description.", MessageKind.Success);
         }
     }
 

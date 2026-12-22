@@ -9,6 +9,10 @@
     <!-- The accent: the logo blue, dark enough for white text (4.9:1). App.axaml gives it to the Fluent theme. -->
     <SolidColorBrush x:Key="AccentBrush" Color="#1777B0" />
     <SolidColorBrush x:Key="RowHoverBrush" Color="#EEF5FB" />
+    <!-- Tabs (GcpvLynx): a tab that is not selected, the selected tab, and a tab under the pointer. -->
+    <SolidColorBrush x:Key="TabTextBrush" Color="#505A66" />
+    <SolidColorBrush x:Key="TabSelectedTextBrush" Color="#13202E" />
+    <SolidColorBrush x:Key="PointerOverBackgroundBrush" Color="#EEF2F6" />
 
     <!-- The window behind the cards. -->
     <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F0F3F6" />

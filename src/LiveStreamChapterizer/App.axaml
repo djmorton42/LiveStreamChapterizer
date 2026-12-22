@@ -19,6 +19,7 @@
                 <ColorPaletteResources x:Key="Light" Accent="#1777B0" />
             </FluentTheme.Palettes>
         </FluentTheme>
+        <StyleInclude Source="/Styles/Tabs.axaml" />
         <StyleInclude Source="/Styles/Controls.axaml" />
     </Application.Styles>
 </Application>

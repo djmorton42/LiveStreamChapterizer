@@ -85,6 +85,27 @@ public static class ChapterBuilder
         return sb.ToString();
     }
 
+    /// <summary>One line per chapter: its offset, title and a link that opens the video at that point.</summary>
+    public static string FormatLinks(IEnumerable<Chapter> chapters, string videoId)
+    {
+        var sb = new StringBuilder();
+        foreach (var c in chapters)
+            sb.Append(FormatOffset(c.Offset)).Append(' ').Append(c.Title).Append(' ').AppendLine(ChapterLink(videoId, c.Offset));
+        return sb.ToString();
+    }
+
+    public static string ChapterLink(string videoId, TimeSpan offset) =>
+        $"https://www.youtube.com/watch?v={Uri.EscapeDataString(videoId)}&t={(long)Math.Floor(offset.TotalSeconds)}s";
+
+    /// <summary>The links file sits next to the chapter file: chapters.txt → chapters-links.txt.</summary>
+    public static string LinksFilePath(string chapterFile)
+    {
+        var dir = Path.GetDirectoryName(chapterFile) ?? "";
+        var name = Path.GetFileNameWithoutExtension(chapterFile) + "-links";
+        var ext = Path.GetExtension(chapterFile);
+        return Path.Combine(dir, name + (ext.Length > 0 ? ext : ".txt"));
+    }
+
     public static string FormatOffset(TimeSpan t)
     {
         var whole = TimeSpan.FromSeconds(Math.Floor(t.TotalSeconds));
