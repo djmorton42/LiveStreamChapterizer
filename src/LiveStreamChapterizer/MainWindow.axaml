@@ -1,0 +1,67 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d" d:DesignWidth="820" d:DesignHeight="640"
+        x:Class="LiveStreamChapterizer.MainWindow"
+        Width="820" Height="680" MinWidth="600" MinHeight="480"
+        RequestedThemeVariant="Light"
+        Title="Live Stream Chapterizer">
+    <Grid Margin="16" RowDefinitions="Auto,Auto,*,Auto">
+        <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto"
+              Grid.Row="0">
+            <Grid.Styles>
+                <Style Selector="TextBlock.label">
+                    <Setter Property="VerticalAlignment" Value="Center" />
+                    <Setter Property="Margin" Value="0,0,12,0" />
+                </Style>
+                <Style Selector="Grid > :is(Control)">
+                    <Setter Property="Margin" Value="0,4" />
+                </Style>
+            </Grid.Styles>
+
+            <TextBlock Classes="label" Grid.Row="0" Text="YouTube video link" />
+            <TextBox x:Name="VideoUrlBox" Grid.Row="0" Grid.Column="1" Grid.ColumnSpan="2"
+                     PlaceholderText="https://www.youtube.com/watch?v=..." />
+
+            <TextBlock Classes="label" Grid.Row="1" Text="YouTube API key" />
+            <TextBox x:Name="ApiKeyBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2"
+                     PasswordChar="•" PlaceholderText="YouTube Data API v3 key" />
+
+            <TextBlock Classes="label" Grid.Row="2" Text="Results folder (.lif)" />
+            <TextBox x:Name="ResultsFolderBox" Grid.Row="2" Grid.Column="1" />
+            <Button x:Name="BrowseResultsButton" Grid.Row="2" Grid.Column="2" Margin="8,4,0,4"
+                    Content="Browse…" Click="BrowseResults_Click" />
+
+            <TextBlock Classes="label" Grid.Row="3" Text="Output chapter file" />
+            <TextBox x:Name="OutputFileBox" Grid.Row="3" Grid.Column="1" />
+            <Button x:Name="BrowseOutputButton" Grid.Row="3" Grid.Column="2" Margin="8,4,0,4"
+                    Content="Browse…" Click="BrowseOutput_Click" />
+
+            <TextBlock Classes="label" Grid.Row="4" Text="Meet time zone" />
+            <ComboBox x:Name="TimeZoneBox" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="2"
+                      HorizontalAlignment="Stretch" />
+
+            <TextBlock Classes="label" Grid.Row="5" Text="Lead-in (seconds)" />
+            <StackPanel Grid.Row="5" Grid.Column="1" Grid.ColumnSpan="2" Orientation="Horizontal" Spacing="24">
+                <NumericUpDown x:Name="LeadInBox" Minimum="0" Maximum="600" Increment="5"
+                               FormatString="0" Width="140" Value="0" />
+                <CheckBox x:Name="IncludeRaceIdBox" Content="Prefix titles with race number (e.g. 26A)"
+                          IsChecked="True" />
+            </StackPanel>
+        </Grid>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="12" Margin="0,12">
+            <Button x:Name="GenerateButton" Content="Create chapter file" Classes="accent"
+                    Padding="16,8" Click="Generate_Click" />
+            <Button x:Name="CopyButton" Content="Copy to clipboard" Padding="16,8"
+                    Click="Copy_Click" IsEnabled="False" />
+        </StackPanel>
+
+        <TextBox x:Name="PreviewBox" Grid.Row="2" IsReadOnly="True" AcceptsReturn="True"
+                 TextWrapping="NoWrap" FontFamily="Menlo, Consolas, monospace"
+                 PlaceholderText="Chapters will appear here" />
+
+        <SelectableTextBlock x:Name="StatusText" Grid.Row="3" Margin="0,10,0,0" TextWrapping="Wrap" />
+    </Grid>
+</Window>

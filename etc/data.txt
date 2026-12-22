@@ -1,0 +1,2 @@
+livestream: https://www.youtube.com/watch?v=40mnPDa_T3Y
+results_dir: "/Users/danielmorton/source/speedskating/Meet Data/Speed Skating/2026-2027 Season/Cambridge Elite 2 - 7-8 Nov-2026/Day 2"

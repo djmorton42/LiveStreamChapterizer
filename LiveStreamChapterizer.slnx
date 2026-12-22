@@ -1,0 +1,6 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/LiveStreamChapterizer.Core/LiveStreamChapterizer.Core.csproj" />
+    <Project Path="src/LiveStreamChapterizer/LiveStreamChapterizer.csproj" />
+  </Folder>
+</Solution>
