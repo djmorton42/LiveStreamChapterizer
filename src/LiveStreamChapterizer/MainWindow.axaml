@@ -135,12 +135,17 @@
                                      PlaceholderText="A link to the start of each chapter will appear here." />
                         </TabItem>
                     </TabControl>
-                    <Button x:Name="CopyButton" HorizontalAlignment="Right" VerticalAlignment="Top" IsEnabled="False" Click="Copy_Click">
-                        <StackPanel Orientation="Horizontal" Spacing="8">
-                            <controls:StrokeIcon Data="{StaticResource IconCopy}" Width="16" Height="16" VerticalAlignment="Center" />
-                            <TextBlock Text="Copy to clipboard" VerticalAlignment="Center" />
-                        </StackPanel>
-                    </Button>
+                    <StackPanel HorizontalAlignment="Right" VerticalAlignment="Top" Orientation="Horizontal" Spacing="12">
+                        <!-- How much of YouTube's description limit the chapter list uses. -->
+                        <TextBlock x:Name="DescriptionLengthText" Classes="hint" VerticalAlignment="Center" IsVisible="False"
+                                   ToolTip.Tip="YouTube video descriptions are limited to 5,000 characters." />
+                        <Button x:Name="CopyButton" IsEnabled="False" Click="Copy_Click">
+                            <StackPanel Orientation="Horizontal" Spacing="8">
+                                <controls:StrokeIcon Data="{StaticResource IconCopy}" Width="16" Height="16" VerticalAlignment="Center" />
+                                <TextBlock Text="Copy to clipboard" VerticalAlignment="Center" />
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
                 </Panel>
             </Border>
         </Grid>

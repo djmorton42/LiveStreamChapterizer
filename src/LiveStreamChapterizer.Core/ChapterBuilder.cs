@@ -102,6 +102,30 @@ public static class ChapterBuilder
         return new DateTimeOffset(TimeZoneInfo.ConvertTimeToUtc(DateTime.SpecifyKind(local, DateTimeKind.Unspecified), tz));
     }
 
+    /// <summary>The most characters YouTube allows in a video description, where the chapter list goes.</summary>
+    public const int YouTubeDescriptionLimit = 5000;
+
+    /// <summary>Warn when the list leaves less room than this for the rest of the description.</summary>
+    public const int DescriptionNearLimit = 4500;
+
+    /// <summary>The length the chapter list takes in a description: line breaks count as one character.</summary>
+    public static int DescriptionLength(string chapterText) =>
+        new System.Globalization.StringInfo(chapterText.Replace("\r\n", "\n").TrimEnd()).LengthInTextElements;
+
+    /// <summary>Problems YouTube would have with the chapter list as (part of) a video description.</summary>
+    public static List<string> DescriptionWarnings(string chapterText)
+    {
+        var warnings = new List<string>();
+        var length = DescriptionLength(chapterText);
+        if (length > YouTubeDescriptionLimit)
+            warnings.Add($"The chapter list is {length:N0} characters; YouTube descriptions are limited to {YouTubeDescriptionLimit:N0}. Shorten it before pasting.");
+        else if (length > DescriptionNearLimit)
+            warnings.Add($"The chapter list is {length:N0} characters, leaving only {YouTubeDescriptionLimit - length:N0} of YouTube's {YouTubeDescriptionLimit:N0} for the rest of the description.");
+        if (chapterText.IndexOfAny(['<', '>']) >= 0)
+            warnings.Add("A chapter title contains < or >, which YouTube does not allow in descriptions.");
+        return warnings;
+    }
+
     public static string Format(IEnumerable<Chapter> chapters)
     {
         var sb = new StringBuilder();

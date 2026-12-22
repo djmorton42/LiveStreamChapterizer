@@ -17,6 +17,8 @@ Next to it the app writes a links file (`chapters.txt` → `chapters-links.txt`)
 YouTube only shows chapters if the first one is at `0:00`, there are at least 3, and each lasts at least 10 seconds.
 Titles are the race number and event name (e.g. `26A Open Women A 1500m Heat (2 + 4)`).
 The app adds a `0:00 Stream start` chapter when needed and warns about the other rules.
+It also shows how many of YouTube's 5,000 description characters the list uses, and warns when it is over 4,500,
+over 5,000, or contains `<` or `>` (which YouTube does not allow in descriptions).
 
 ## Run
 

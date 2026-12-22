@@ -10,6 +10,7 @@ using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
+using Avalonia.Media;
 using LiveStreamChapterizer.Controls;
 using LiveStreamChapterizer.Core;
 
@@ -42,6 +43,9 @@ public partial class MainWindow : Window
 
         Closing += (_, _) => SaveSettings();
         KeyDown += MainWindow_KeyDown;
+        // The description length is about the chapter list, so it shows only on that tab.
+        PreviewTabs.SelectionChanged += (_, _) =>
+            DescriptionLengthText.IsVisible = PreviewTabs.SelectedIndex == 0 && !string.IsNullOrEmpty(PreviewBox.Text);
         ToolTip.SetTip(ExitButton, OperatingSystem.IsMacOS() ? "Exit (⌘Q)" : "Exit (Ctrl+Q)");
     }
 
@@ -160,6 +164,7 @@ public partial class MainWindow : Window
             LinksBox.Text = links;
             PreviewBox.Text = text;
             CopyButton.IsEnabled = true;
+            ShowDescriptionLength(text);
 
             var zone = options.MeetTimeZone;
             var localStart = TimeZoneInfo.ConvertTime(stream.ActualStartUtc, zone);
@@ -169,7 +174,8 @@ public partial class MainWindow : Window
             BandSubtitleText.Text = $"Went live {localStart:dddd d MMMM yyyy, HH:mm:ss} ({zoneName})";
 
             var status = new StringBuilder($"Wrote {result.Chapters.Count} chapters from {races.Count} races to {output}, and links to each chapter to {linksFile}.");
-            var warn = skipped.Count + result.Warnings.Count > 0;
+            var descriptionWarnings = ChapterBuilder.DescriptionWarnings(text);
+            var warn = skipped.Count + result.Warnings.Count + descriptionWarnings.Count > 0;
             if (stream.Source == StartTimeSource.YouTubeApi)
                 status.Append(" Start time from the YouTube API.");
             else if (stream.ApiError is null)
@@ -180,7 +186,7 @@ public partial class MainWindow : Window
                 warn = true;
             }
             foreach (var s in skipped) status.Append("\nSkipped ").Append(s);
-            foreach (var w in result.Warnings) status.Append('\n').Append(w);
+            foreach (var w in result.Warnings.Concat(descriptionWarnings)) status.Append('\n').Append(w);
             ShowStatus(status.ToString(), warn ? MessageKind.Warning : MessageKind.Success);
         }
         catch (Exception ex)
@@ -191,6 +197,19 @@ public partial class MainWindow : Window
         {
             GenerateButton.IsEnabled = true;
         }
+    }
+
+    private void ShowDescriptionLength(string chapterText)
+    {
+        var length = ChapterBuilder.DescriptionLength(chapterText);
+        DescriptionLengthText.Text = $"{length:N0} / {ChapterBuilder.YouTubeDescriptionLimit:N0} characters";
+        DescriptionLengthText.Foreground = length > ChapterBuilder.YouTubeDescriptionLimit
+            ? (IBrush)this.FindResource("ErrorTextBrush")!
+            : length > ChapterBuilder.DescriptionNearLimit
+                ? (IBrush)this.FindResource("WarningTextBrush")!
+                : (IBrush)this.FindResource("TextMutedBrush")!;
+        DescriptionLengthText.FontWeight = length > ChapterBuilder.DescriptionNearLimit ? FontWeight.SemiBold : FontWeight.Normal;
+        DescriptionLengthText.IsVisible = PreviewTabs.SelectedIndex == 0;
     }
 
     private void Exit_Click(object? sender, RoutedEventArgs e) => Close();
