@@ -62,7 +62,14 @@
                         <TextBlock Classes="cardTitle" Text="Livestream" />
                         <StackPanel Spacing="6">
                             <TextBlock Classes="label" Text="YouTube video link" />
-                            <TextBox x:Name="VideoUrlBox" PlaceholderText="https://www.youtube.com/watch?v=…" />
+                            <TextBox x:Name="VideoUrlBox" PlaceholderText="https://www.youtube.com/watch?v=…">
+                                <TextBox.InnerRightContent>
+                                    <Button x:Name="RecentButton" Classes="iconOnly" Width="30" Height="30" Margin="0,0,3,0"
+                                            ToolTip.Tip="Recent videos">
+                                        <controls:StrokeIcon Data="{StaticResource IconHistory}" Width="16" Height="16" />
+                                    </Button>
+                                </TextBox.InnerRightContent>
+                            </TextBox>
                         </StackPanel>
                         <StackPanel Spacing="6">
                             <TextBlock Classes="label" Text="YouTube Data API key (optional)" />

@@ -2,6 +2,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <StreamGeometry x:Key="IconPower">M12 2V12 M18.4 6.6A9 9 0 1 1 5.6 6.6</StreamGeometry>
+    <StreamGeometry x:Key="IconHistory">M3 12A9 9 0 1 0 5.6 5.6L3 8.2 M3 3V8.2H8.2 M12 7V12L15.5 14</StreamGeometry>
     <StreamGeometry x:Key="IconClose">M6 6L18 18 M18 6L6 18</StreamGeometry>
     <StreamGeometry x:Key="IconAdd">M12 5V19 M5 12H19</StreamGeometry>
     <StreamGeometry x:Key="IconLive">M3 12H7L10 4L14 20L17 12H21</StreamGeometry>

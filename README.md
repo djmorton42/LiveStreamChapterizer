@@ -19,6 +19,12 @@ gun is in the video (`H:MM:SS`, or a "Copy video URL at current time" link); tha
 difference, until the next correction. The rows are kept in race order, and each race can have only one correction.
 Corrections are saved per video.
 
+The clock button in the video link field lists every video you have created chapters for, newest first, with a
+filter. Picking one fills in its link, results folder, time zone and lead-in, restores its corrections and creates the
+chapters. A stream that had ended when it was first looked up opens from its saved times, without asking YouTube;
+**Create chapters** always looks it up again. Videos stay in the list until you remove them (× and then Remove),
+which also deletes their corrections.
+
 The chapter list is plain `H:MM:SS Title` lines: copy it from the app into the video description
 (YouTube Studio → Content → the video → Details → Description). The Links tab has a link that opens the video at
 each chapter (`&t=<seconds>s`), for sharing a race; the button at the end of each row copies that race's link.
@@ -40,8 +46,9 @@ dotnet run --project src/LiveStreamChapterizer
 The key can come from any Google account; it does not need access to the channel. It reads public and unlisted videos, not private ones.
 Create a key in Google Cloud Console (APIs & Services → enable "YouTube Data API v3" → Credentials → API key).
 Paste it into the app, or set `YOUTUBE_API_KEY` in the environment.
-The form's values, including the key, are saved in plain text in
-`~/.config/LiveStreamChapterizer/settings.json` (macOS/Linux) or `%APPDATA%\LiveStreamChapterizer\settings.json` (Windows).
+The form's values, including the key, are saved in plain text in `settings.json`, in
+`~/Library/Application Support/LiveStreamChapterizer/` (macOS), `~/.config/LiveStreamChapterizer/` (Linux) or
+`%APPDATA%\LiveStreamChapterizer\` (Windows).
 
 ## Build and release
 

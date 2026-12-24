@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Text.Json;
+using LiveStreamChapterizer.Core;
 
 namespace LiveStreamChapterizer;
 
@@ -17,6 +18,9 @@ public sealed class AppSettings
     /// <summary>Timing corrections by YouTube video id: they belong to one recording.</summary>
     public Dictionary<string, List<SavedCorrection>> Corrections { get; set; } = new();
 
+    /// <summary>Every video worked on, until it is removed from the list.</summary>
+    public List<RecentVideo> RecentVideos { get; set; } = [];
+
     private static string FilePath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
         "LiveStreamChapterizer", "settings.json");
@@ -30,7 +34,16 @@ public sealed class AppSettings
         }
         catch (Exception)
         {
-            // Corrupt or unreadable settings: start fresh.
+            // Unreadable settings: start fresh, but keep the file. It may hold years of recent videos and corrections,
+            // and the next save would otherwise overwrite it.
+            try
+            {
+                File.Move(FilePath, $"{FilePath}.unreadable-{DateTime.Now:yyyyMMdd-HHmmss}");
+            }
+            catch (Exception)
+            {
+                // Leave it where it is.
+            }
         }
         return new AppSettings();
     }
@@ -40,7 +53,10 @@ public sealed class AppSettings
         try
         {
             Directory.CreateDirectory(Path.GetDirectoryName(FilePath)!);
-            File.WriteAllText(FilePath, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            // Write a new file, then swap it in: a crash part-way leaves the old settings whole.
+            var temp = FilePath + ".tmp";
+            File.WriteAllText(temp, JsonSerializer.Serialize(this, new JsonSerializerOptions { WriteIndented = true }));
+            File.Move(temp, FilePath, overwrite: true);
         }
         catch (Exception)
         {

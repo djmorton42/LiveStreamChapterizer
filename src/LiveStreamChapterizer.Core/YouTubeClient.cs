@@ -4,7 +4,8 @@ using System.Text.RegularExpressions;
 
 namespace LiveStreamChapterizer.Core;
 
-public enum StartTimeSource { YouTubeApi, PublicWatchPage }
+/// <summary>Where the stream's times came from. Saved: from the recent-videos list, looked up earlier.</summary>
+public enum StartTimeSource { YouTubeApi, PublicWatchPage, Saved }
 
 /// <param name="ActualEndUtc">When the stream ended, or null while it is still live.</param>
 /// <param name="RecordingLength">The length of the recorded video, when YouTube reports it.</param>

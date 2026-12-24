@@ -39,6 +39,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        SetUpRecentVideos();
 
         TimeZoneBox.ItemsSource = _timeZones.Select(z => z.DisplayName).ToList();
 
@@ -95,7 +96,13 @@ public partial class MainWindow : Window
             ? await StorageProvider.TryGetFolderFromPathAsync(path)
             : null;
 
-    private async void Generate_Click(object? sender, RoutedEventArgs e)
+    private async void Generate_Click(object? sender, RoutedEventArgs e) => await CreateChaptersAsync(savedStream: null);
+
+    /// <summary>
+    /// Reads the races and builds the chapters. The stream's times come from <paramref name="savedStream"/> when a
+    /// recent video is opened, otherwise from YouTube.
+    /// </summary>
+    private async Task CreateChaptersAsync(LiveStreamInfo? savedStream)
     {
         var videoUrl = VideoUrlBox.Text?.Trim() ?? "";
         var apiKey = ApiKeyBox.Text?.Trim() ?? "";
@@ -108,10 +115,10 @@ public partial class MainWindow : Window
         SaveSettings();
         GenerateButton.IsEnabled = false;
         CopyButton.IsEnabled = false;
-        ShowStatus("Looking up the livestream start time…");
+        ShowStatus(savedStream is null ? "Looking up the livestream start time…" : "Reading the race results…");
         try
         {
-            var stream = await new YouTubeClient(Http).GetLiveStreamStartAsync(videoUrl, apiKey);
+            var stream = savedStream ?? await new YouTubeClient(Http).GetLiveStreamStartAsync(videoUrl, apiKey);
 
             var skipped = new List<string>();
             var races = await Task.Run(() => LifReader.ReadFolder(folder, skipped));
@@ -123,6 +130,8 @@ public partial class MainWindow : Window
 
             _stream = stream;
             _races = races;
+            RecentVideoList.Record(_settings.RecentVideos, stream, folder, _timeZones[TimeZoneBox.SelectedIndex].Id,
+                (int)(LeadInBox.Value ?? 0), DateTimeOffset.UtcNow);
             _skipped = skipped;
             // The races in this stream, in start order, for the corrections' race lists.
             _streamRaceIds = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, races,
@@ -162,6 +171,11 @@ public partial class MainWindow : Window
                 .ToList(),
         };
         var result = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, _races, options);
+        if (RecentVideoList.Find(_settings.RecentVideos, stream.VideoId) is { } recent)
+        {
+            recent.TimeZoneId = options.MeetTimeZone.Id;
+            recent.LeadInSeconds = (int)options.LeadIn.TotalSeconds;
+        }
         var text = ChapterBuilder.Format(result.Chapters);
 
         PreviewBox.Text = text;
@@ -183,6 +197,8 @@ public partial class MainWindow : Window
         var warn = _skipped.Count + result.Warnings.Count + descriptionWarnings.Count > 0;
         if (stream.Source == StartTimeSource.YouTubeApi)
             status.Append(" Start time from the YouTube API.");
+        else if (stream.Source == StartTimeSource.Saved)
+            status.Append(" Stream times as saved when this video was first looked up; Create chapters looks them up again.");
         else if (stream.ApiError is null)
             status.Append(" Start time from the video's public page (no API key).");
         else

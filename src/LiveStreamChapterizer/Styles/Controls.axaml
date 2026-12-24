@@ -75,6 +75,11 @@
         <Setter Property="Background" Value="{StaticResource RowHoverBrush}" />
     </Style>
 
+    <!-- The recent-videos menu is wider than Fluent's default flyout limit (456). -->
+    <Style Selector="FlyoutPresenter.recentVideos">
+        <Setter Property="MaxWidth" Value="640" />
+    </Style>
+
     <!-- The white tile on the band. -->
     <Style Selector="Border.bandTile">
         <Setter Property="Background" Value="#FFFFFF" />
