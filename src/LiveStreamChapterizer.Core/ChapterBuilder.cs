@@ -72,12 +72,18 @@ public static class ChapterBuilder
 
         // Each correction applies from its race on, until the next one.
         var steps = new List<(DateTimeOffset FromUtc, TimeSpan Shift)>();
+        var corrected = new HashSet<int>();
         foreach (var correction in options.Corrections)
         {
             var match = included.FindIndex(r => string.Equals(r.Race.RaceId, correction.RaceId.Trim(), StringComparison.OrdinalIgnoreCase));
             if (match < 0)
             {
                 result.Warnings.Add($"Timing correction for race {correction.RaceId} ignored: no such race in this stream.");
+                continue;
+            }
+            if (!corrected.Add(match))
+            {
+                result.Warnings.Add($"Race {correction.RaceId} has more than one timing correction; only the first is used.");
                 continue;
             }
             var (_, startUtc) = included[match];

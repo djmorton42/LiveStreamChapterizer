@@ -444,4 +444,17 @@ public class ChapterBuilderTests
 
         Assert.Equal(DateTimeOffset.Parse("2026-11-08T15:00:00Z"), ChapterBuilder.RaceStartUtc(race, Toronto));
     }
+
+    [Fact]
+    public void Second_correction_for_the_same_race_is_ignored_with_a_warning()
+    {
+        var result = Build(Day2Races, Options(corrections:
+        [
+            new TimingCorrection("33A", new TimeSpan(3, 22, 40)),
+            new TimingCorrection("33a", new TimeSpan(3, 20, 0)),
+        ]));
+
+        Assert.Equal(new TimeSpan(3, 22, 40), Gun(result, "33A"));
+        Assert.Equal(["Race 33a has more than one timing correction; only the first is used."], result.Warnings);
+    }
 }

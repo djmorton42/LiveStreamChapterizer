@@ -58,6 +58,23 @@
         <Setter Property="Background" Value="{StaticResource WellBackgroundBrush}" />
     </Style>
 
+    <!-- The links list: the same grey well, holding one row per chapter. -->
+    <Style Selector="Border.well">
+        <Setter Property="Background" Value="{StaticResource WellBackgroundBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BorderSubtleBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="4" />
+    </Style>
+    <Style Selector="TextBlock.mono, SelectableTextBlock.mono">
+        <Setter Property="FontFamily" Value="Consolas, Menlo, Monaco, monospace" />
+    </Style>
+    <Style Selector="Grid.linkRow">
+        <Setter Property="Background" Value="Transparent" />
+    </Style>
+    <Style Selector="Grid.linkRow:pointerover">
+        <Setter Property="Background" Value="{StaticResource RowHoverBrush}" />
+    </Style>
+
     <!-- The white tile on the band. -->
     <Style Selector="Border.bandTile">
         <Setter Property="Background" Value="#FFFFFF" />

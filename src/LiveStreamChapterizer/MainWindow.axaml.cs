@@ -5,10 +5,12 @@ using System.Linq;
 using System.Net.Http;
 using System.Text;
 using System.Threading.Tasks;
+using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Platform.Storage;
 using Avalonia.Media;
 using LiveStreamChapterizer.Controls;
@@ -31,6 +33,8 @@ public partial class MainWindow : Window
     private readonly List<CorrectionRow> _correctionRows = [];
     private string? _correctionsVideoId;
     private bool _loadingCorrections;
+    private bool _arrangingCorrections;
+    private string _linksText = "";
 
     public MainWindow()
     {
@@ -124,8 +128,7 @@ public partial class MainWindow : Window
             _streamRaceIds = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, races,
                     new ChapterOptions { MeetTimeZone = _timeZones[TimeZoneBox.SelectedIndex] })
                 .Races.Select(r => r.RaceId).ToList();
-            foreach (var row in _correctionRows)
-                row.SetRaces(_streamRaceIds);
+            ArrangeCorrectionRows();
             AddCorrectionButton.IsEnabled = true;
             ToolTip.SetTip(AddCorrectionButton, null);
             if (_correctionsVideoId != stream.VideoId)
@@ -148,6 +151,7 @@ public partial class MainWindow : Window
         if (_stream is not { } stream || _loadingCorrections || TimeZoneBox.SelectedIndex < 0)
             return;
 
+        ArrangeCorrectionRows();
         var options = new ChapterOptions
         {
             MeetTimeZone = _timeZones[TimeZoneBox.SelectedIndex],
@@ -161,7 +165,7 @@ public partial class MainWindow : Window
         var text = ChapterBuilder.Format(result.Chapters);
 
         PreviewBox.Text = text;
-        LinksBox.Text = ChapterBuilder.FormatLinks(result.Chapters, stream.VideoId);
+        ShowLinks(result.Chapters, stream.VideoId);
         CopyButton.IsEnabled = true;
         ShowDescriptionLength(text);
         UpdateCorrectionRows(result);
@@ -223,6 +227,7 @@ public partial class MainWindow : Window
     private void AddCorrection_Click(object? sender, RoutedEventArgs e)
     {
         var row = AddCorrectionRow(null, "");
+        ArrangeCorrectionRows();
         row.RaceBox.Focus();
     }
 
@@ -244,7 +249,52 @@ public partial class MainWindow : Window
         Recompute();
     }
 
-    internal void CorrectionChanged() => Recompute();
+    internal void CorrectionChanged()
+    {
+        // Rearranging rows resets their race lists, which raises selection events of its own.
+        if (!_arrangingCorrections)
+            Recompute();
+    }
+
+    /// <summary>
+    /// Puts the correction rows in race start order (rows with no race yet last), and offers each row only the races
+    /// that no other row has a correction for.
+    /// </summary>
+    private void ArrangeCorrectionRows()
+    {
+        _arrangingCorrections = true;
+        try
+        {
+            var startOrder = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+            foreach (var id in _streamRaceIds)
+                startOrder.TryAdd(id, startOrder.Count);
+            int Rank(CorrectionRow row) =>
+                row.RaceId is null ? int.MaxValue : startOrder.TryGetValue(row.RaceId, out var rank) ? rank : int.MaxValue - 1;
+
+            var sorted = _correctionRows.OrderBy(Rank).ToList();
+            if (!sorted.SequenceEqual(_correctionRows))
+            {
+                _correctionRows.Clear();
+                _correctionRows.AddRange(sorted);
+                CorrectionRows.Children.Clear();
+                foreach (var row in sorted)
+                    CorrectionRows.Children.Add(row.Root);
+            }
+
+            foreach (var row in _correctionRows)
+            {
+                var taken = _correctionRows
+                    .Where(other => other != row && other.RaceId is not null)
+                    .Select(other => other.RaceId!)
+                    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                row.SetRaces(_streamRaceIds.Where(id => !taken.Contains(id)));
+            }
+        }
+        finally
+        {
+            _arrangingCorrections = false;
+        }
+    }
 
     private void LoadCorrections(string videoId)
     {
@@ -282,10 +332,13 @@ public partial class MainWindow : Window
     private void UpdateCorrectionRows(ChapterResult result)
     {
         var placed = result.Races.ToDictionary(r => r.RaceId, StringComparer.OrdinalIgnoreCase);
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var row in _correctionRows)
         {
             if (row.RaceId is null)
                 row.ShowEffect("Choose the first race after a dropout.", isError: false);
+            else if (!seen.Add(row.RaceId))
+                row.ShowEffect($"{row.RaceId} already has a correction above; this one is ignored.", isError: true);
             else if (!ChapterBuilder.TryParseVideoTime(row.TimeBox.Text, out _))
                 row.ShowEffect(string.IsNullOrWhiteSpace(row.TimeBox.Text)
                     ? $"Find {row.RaceId}'s starting gun in the video and enter the time."
@@ -326,7 +379,7 @@ public partial class MainWindow : Window
     {
         // Copy whatever the selected tab shows: the chapter list or the links.
         var showingLinks = PreviewTabs.SelectedIndex == 1;
-        var text = showingLinks ? LinksBox.Text : PreviewBox.Text;
+        var text = showingLinks ? _linksText : PreviewBox.Text;
         if (Clipboard is { } clipboard && !string.IsNullOrEmpty(text))
         {
             await clipboard.SetTextAsync(text);
@@ -334,6 +387,50 @@ public partial class MainWindow : Window
                 ? "Chapter links copied to the clipboard."
                 : "Chapters copied to the clipboard. Paste them into the video description.", MessageKind.Success);
         }
+    }
+
+    /// <summary>One row per chapter on the Links tab: its time, title and link, with a button that copies the link.</summary>
+    private void ShowLinks(IReadOnlyList<Chapter> chapters, string videoId)
+    {
+        _linksText = ChapterBuilder.FormatLinks(chapters, videoId);
+        LinksList.Children.Clear();
+        foreach (var chapter in chapters)
+        {
+            var link = ChapterBuilder.ChapterLink(videoId, chapter.Offset);
+            var row = new Grid { ColumnDefinitions = new ColumnDefinitions("72,*,Auto,32"), ColumnSpacing = 10 };
+            row.Classes.Add("linkRow");
+
+            var time = new TextBlock { Text = ChapterBuilder.FormatOffset(chapter.Offset), FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0) };
+            time.Classes.Add("mono");
+            row.Children.Add(time);
+
+            var title = new TextBlock { Text = chapter.Title, VerticalAlignment = VerticalAlignment.Center, TextTrimming = TextTrimming.CharacterEllipsis };
+            ToolTip.SetTip(title, chapter.Title);
+            Grid.SetColumn(title, 1);
+            row.Children.Add(title);
+
+            var url = new SelectableTextBlock { Text = link, FontSize = 12, VerticalAlignment = VerticalAlignment.Center, Foreground = (IBrush)this.FindResource("TextMutedBrush")! };
+            url.Classes.Add("mono");
+            Grid.SetColumn(url, 2);
+            row.Children.Add(url);
+
+            var copy = new Button { Content = new StrokeIcon { Data = (Geometry?)this.FindResource("IconCopy"), Width = 14, Height = 14 } };
+            copy.Classes.Add("iconOnly");
+            ToolTip.SetTip(copy, $"Copy the link to {chapter.Title}");
+            copy.Click += async (_, _) =>
+            {
+                if (Clipboard is { } clipboard)
+                {
+                    await clipboard.SetTextAsync(link);
+                    ShowStatus($"Link to {chapter.Title} copied to the clipboard.", MessageKind.Success);
+                }
+            };
+            Grid.SetColumn(copy, 3);
+            row.Children.Add(copy);
+
+            LinksList.Children.Add(row);
+        }
+        LinksPlaceholder.IsVisible = chapters.Count == 0;
     }
 
     private void ShowStatus(string message, MessageKind kind = MessageKind.Info)

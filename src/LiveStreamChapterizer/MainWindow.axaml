@@ -114,10 +114,15 @@
                                      PlaceholderText="Chapters will appear here. Paste them into the video description." />
                         </TabItem>
                         <TabItem Header="Links">
-                            <TextBox x:Name="LinksBox" Classes="mono well" FontSize="12"
-                                     IsReadOnly="True" AcceptsReturn="True" TextWrapping="NoWrap"
-                                     VerticalContentAlignment="Top"
-                                     PlaceholderText="A link to the start of each chapter will appear here." />
+                            <Border Classes="well">
+                                <Panel>
+                                    <TextBlock x:Name="LinksPlaceholder" Classes="hint" Margin="12,8"
+                                               Text="A link to the start of each chapter will appear here." />
+                                    <ScrollViewer HorizontalScrollBarVisibility="Auto">
+                                        <StackPanel x:Name="LinksList" Margin="4" />
+                                    </ScrollViewer>
+                                </Panel>
+                            </Border>
                         </TabItem>
                         <TabItem Header="Timing corrections">
                             <DockPanel>
