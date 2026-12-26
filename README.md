@@ -23,7 +23,9 @@ The clock button in the video link field lists every video you have created chap
 filter. Picking one fills in its link, results folder, time zone and lead-in, restores its corrections and creates the
 chapters. A stream that had ended when it was first looked up opens from its saved times, without asking YouTube;
 **Create chapters** always looks it up again. Videos stay in the list until you remove them (× and then Remove),
-which also deletes their corrections.
+which also deletes their corrections. Pasting or typing the link of a video already in the list fills in its results
+folder, time zone and lead-in too. A folder is only remembered for a video if it had races during that stream, so a
+run with the wrong folder doesn't replace the right one.
 
 The chapter list is plain `H:MM:SS Title` lines: copy it from the app into the video description
 (YouTube Studio → Content → the video → Details → Description). The Links tab has a link that opens the video at

@@ -36,6 +36,37 @@ public class RecentVideosTests
     }
 
     [Fact]
+    public void Filter_on_a_video_without_a_start_time_matches_only_its_own_text()
+    {
+        var video = new RecentVideo { VideoId = "MU824Pfbf7Y" };
+
+        Assert.True(video.Matches("MU824"));
+        Assert.False(video.Matches("was"));
+    }
+
+    [Fact]
+    public void A_null_folder_keeps_the_folder_already_remembered()
+    {
+        var list = new List<RecentVideo>();
+        RecentVideoList.Record(list, Stream(), Folder, "America/Toronto", 10, Monday);
+
+        var entry = RecentVideoList.Record(list, Stream(), null, "America/Toronto", 10, Monday.AddDays(1));
+
+        Assert.Equal(Folder, entry.ResultsFolder);
+        Assert.Equal(Monday.AddDays(1), entry.LastUsedUtc);
+    }
+
+    [Fact]
+    public void A_null_folder_for_a_new_video_leaves_it_without_one()
+    {
+        var list = new List<RecentVideo>();
+
+        var entry = RecentVideoList.Record(list, Stream(), null, "America/Toronto", 10, Monday);
+
+        Assert.Equal("", entry.ResultsFolder);
+    }
+
+    [Fact]
     public void Using_a_video_again_updates_its_entry_instead_of_adding_one()
     {
         var list = new List<RecentVideo>();

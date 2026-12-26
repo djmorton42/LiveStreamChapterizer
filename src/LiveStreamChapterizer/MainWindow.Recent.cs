@@ -19,6 +19,8 @@ public partial class MainWindow
     private TextBox _recentFilter = null!;
     private StackPanel _recentList = null!;
     private TextBlock _recentEmpty = null!;
+    // The video whose settings the form shows, so a link to the same video doesn't refill them.
+    private string? _shownVideoId;
 
     private void SetUpRecentVideos()
     {
@@ -77,7 +79,7 @@ public partial class MainWindow
 
         var title = new TextBlock
         {
-            Text = video.Title.Length > 0 ? video.Title : video.VideoId,
+            Text = DisplayName(video),
             FontWeight = FontWeight.SemiBold,
             TextTrimming = TextTrimming.CharacterEllipsis,
         };
@@ -124,10 +126,40 @@ public partial class MainWindow
         return row;
     }
 
+    /// <summary>
+    /// When the link is changed to a video worked on before, fills in the results folder, time zone and lead-in used
+    /// for it. Create chapters is left for the user to click.
+    /// </summary>
+    private void FillInRememberedSettings()
+    {
+        var id = YouTubeClient.ExtractVideoId(VideoUrlBox.Text ?? "");
+        if (id is null || id == _shownVideoId)
+            return;
+        _shownVideoId = id;
+        if (RecentVideoList.Find(_settings.RecentVideos, id) is not { ResultsFolder.Length: > 0 } video)
+            return;
+
+        ClearResults();
+        ApplyRemembered(video);
+        ShowStatus($"Filled in the results folder, time zone and lead-in used for {DisplayName(video)}. Click Create chapters.");
+    }
+
+    private void ApplyRemembered(RecentVideo video)
+    {
+        ResultsFolderBox.Text = video.ResultsFolder;
+        var zoneIndex = _timeZones.FindIndex(z => z.Id == video.TimeZoneId);
+        if (zoneIndex >= 0)
+            TimeZoneBox.SelectedIndex = zoneIndex;
+        LeadInBox.Value = video.LeadInSeconds;
+    }
+
+    private static string DisplayName(RecentVideo video) => video.Title.Length > 0 ? video.Title : video.VideoId;
+
     private async void OpenRecent(RecentVideo video)
     {
         _recentFlyout.Hide();
         ClearResults();
+        _shownVideoId = video.VideoId;
         VideoUrlBox.Text = $"https://www.youtube.com/watch?v={video.VideoId}";
 
         if (video.ResultsFolder.Length == 0)
@@ -135,11 +167,7 @@ public partial class MainWindow
             ShowStatus("Choose this video's results folder, then click Create chapters.");
             return;
         }
-        ResultsFolderBox.Text = video.ResultsFolder;
-        var zoneIndex = _timeZones.FindIndex(z => z.Id == video.TimeZoneId);
-        if (zoneIndex >= 0)
-            TimeZoneBox.SelectedIndex = zoneIndex;
-        LeadInBox.Value = video.LeadInSeconds;
+        ApplyRemembered(video);
 
         if (!Directory.Exists(video.ResultsFolder))
         {

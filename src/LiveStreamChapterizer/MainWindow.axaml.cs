@@ -55,6 +55,8 @@ public partial class MainWindow : Window
         if (zoneIndex < 0) zoneIndex = _timeZones.FindIndex(z => z.HasSameRules(TimeZoneInfo.Local));
         TimeZoneBox.SelectedIndex = zoneIndex;
 
+        _shownVideoId = YouTubeClient.ExtractVideoId(VideoUrlBox.Text ?? "");
+        VideoUrlBox.TextChanged += (_, _) => FillInRememberedSettings();
         Closing += (_, _) => SaveSettings();
         KeyDown += MainWindow_KeyDown;
         // The description length is about the chapter list, so it shows only on that tab.
@@ -130,13 +132,15 @@ public partial class MainWindow : Window
 
             _stream = stream;
             _races = races;
-            RecentVideoList.Record(_settings.RecentVideos, stream, folder, _timeZones[TimeZoneBox.SelectedIndex].Id,
-                (int)(LeadInBox.Value ?? 0), DateTimeOffset.UtcNow);
             _skipped = skipped;
             // The races in this stream, in start order, for the corrections' race lists.
             _streamRaceIds = ChapterBuilder.Build(stream.ActualStartUtc, stream.ActualEndUtc, races,
                     new ChapterOptions { MeetTimeZone = _timeZones[TimeZoneBox.SelectedIndex] })
                 .Races.Select(r => r.RaceId).ToList();
+            // A folder with no races in this stream is the wrong one: keep the folder remembered for the video.
+            RecentVideoList.Record(_settings.RecentVideos, stream, _streamRaceIds.Count > 0 ? folder : null,
+                _timeZones[TimeZoneBox.SelectedIndex].Id, (int)(LeadInBox.Value ?? 0), DateTimeOffset.UtcNow);
+            _shownVideoId = stream.VideoId;
             ArrangeCorrectionRows();
             AddCorrectionButton.IsEnabled = true;
             ToolTip.SetTip(AddCorrectionButton, null);

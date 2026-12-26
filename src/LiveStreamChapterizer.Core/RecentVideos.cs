@@ -53,8 +53,12 @@ public sealed class RecentVideo
 /// <summary>The list of recent videos. Entries stay until they are removed.</summary>
 public static class RecentVideoList
 {
-    /// <summary>Adds the video, or updates it if it is already in the list, and marks it as just used.</summary>
-    public static RecentVideo Record(List<RecentVideo> list, LiveStreamInfo stream, string resultsFolder, string timeZoneId,
+    /// <summary>
+    /// Adds the video, or updates it if it is already in the list, and marks it as just used. A null
+    /// <paramref name="resultsFolder"/> keeps the folder already remembered: pass null when the folder had no races in
+    /// the stream, so a wrong folder doesn't replace the right one.
+    /// </summary>
+    public static RecentVideo Record(List<RecentVideo> list, LiveStreamInfo stream, string? resultsFolder, string timeZoneId,
         int leadInSeconds, DateTimeOffset now)
     {
         var entry = Find(list, stream.VideoId);
@@ -68,7 +72,8 @@ public static class RecentVideoList
         entry.WentLiveUtc = stream.ActualStartUtc;
         entry.EndedUtc = stream.ActualEndUtc;
         entry.RecordingLengthSeconds = stream.RecordingLength?.TotalSeconds;
-        entry.ResultsFolder = resultsFolder;
+        if (resultsFolder is not null)
+            entry.ResultsFolder = resultsFolder;
         entry.TimeZoneId = timeZoneId;
         entry.LeadInSeconds = leadInSeconds;
         entry.LastUsedUtc = now;
